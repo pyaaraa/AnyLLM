@@ -77,7 +77,7 @@ const applyEnvironmentOverrides = (config: AnyLLMConfig): AnyLLMConfig => {
     return config;
 };
 export const loadConfigFromCloudflareKV = async (c: Context<ContextEnv>): Promise<void> => {
-    if (!c.env.ANYLLM_CONFIG_KV || !c.env.ANYLLM_CONFIG_KV_KEY) {
+    if (!c.env?.ANYLLM_CONFIG_KV || !c.env?.ANYLLM_CONFIG_KV_KEY) {
         return;
     }
     const configFromKV = await c.env.ANYLLM_CONFIG_KV.get(c.env.ANYLLM_CONFIG_KV_KEY);
@@ -90,7 +90,7 @@ export const getConfig = (c?: Context<ContextEnv>): AnyLLMConfig => {
     if (configCache) {
         return configCache;
     }
-    const configFromEnv = c?.env.ANYLLM_CONFIG ?? process.env.ANYLLM_CONFIG;
+    const configFromEnv = c?.env?.ANYLLM_CONFIG ?? process.env.ANYLLM_CONFIG;
     if (configFromEnv) {
         console.log("Loading config from env...");
         configCache = applyEnvironmentOverrides(yaml.parse(Buffer.from(configFromEnv, "base64").toString("utf8")) as AnyLLMConfig);
