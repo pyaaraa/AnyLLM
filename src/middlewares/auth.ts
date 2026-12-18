@@ -51,6 +51,22 @@ export const auth = createMiddleware<ContextEnv>(async (c, next) => {
         if (cfg.access_keys.includes(apiKey) ||
             cfg.access_keys.includes("*") ||
             (!cfg.auth.enabled && cfg.access_keys.length === 0)) {
+            if (cfg.auth.enabled && apiKey === "sk-anyllm-local") {
+                const session = await getAuth(c).api.getSession({
+                    headers: c.req.raw.headers,
+                });
+                if (session) {
+                    c.set("auth", {
+                        type: "better-auth",
+                        user: session.user,
+                        session: session.session,
+                        ownerType: "user",
+                        ownerId: session.user.id,
+                    });
+                    await next();
+                    return;
+                }
+            }
             c.set("auth", {
                 type: "access-key",
                 accessKey: apiKey,

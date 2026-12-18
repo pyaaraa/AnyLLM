@@ -58,8 +58,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     window.location.assign(data.url);
   };
   const logout = async () => {
-    await authRequest("/sign-out", {});
-    setUser(null);
+    try {
+      await authRequest("/sign-out", {});
+    } catch {
+      // Clear client state even if server session was already cleared
+    } finally {
+      localStorage.removeItem("anyllm_session_token");
+      setUser(null);
+    }
   };
 
   return <AuthContext.Provider value={{ user, isLoading, login, register, loginWithGoogle, logout, refreshUser }}>{children}</AuthContext.Provider>;

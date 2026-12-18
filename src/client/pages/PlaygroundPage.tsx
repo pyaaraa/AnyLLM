@@ -1,26 +1,23 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2025 AnyLLM
 
-import React, { useState, useRef, useEffect } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
-  Send,
-  SlidersHorizontal,
-  Sparkles,
-  Bot,
-  Copy,
+  AlertCircle,
   Check,
   ChevronDown,
-  Trash2,
+  Copy,
   Download,
-  StopCircle,
-  UserPlus,
-  AlertCircle,
+  Send,
   Settings,
+  SlidersHorizontal,
+  StopCircle,
+  Trash2,
 } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
-import { Model, ChatMessage } from "../types";
-import { streamChatCompletion, fetchModels } from "../api";
+import { fetchModels, streamChatCompletion, apiGetUsage } from "../api";
 import { useAuth } from "../context/AuthContext";
+import { ChatMessage, Model } from "../types";
 
 interface PlaygroundPageProps {
   models?: Model[];
@@ -30,15 +27,17 @@ interface PlaygroundPageProps {
   onOpenSettings?: () => void;
 }
 
+const FREE_TOKEN_LIMIT = 2000;
+
 export const PlaygroundPage: React.FC<PlaygroundPageProps> = ({
   models: propModels,
   selectedModelId: propSelectedModelId,
   onSelectModel,
-  onOpenAuth,
   onOpenSettings,
 }) => {
   const [searchParams] = useSearchParams();
   const modelQueryParam = searchParams.get("model");
+  const { user, isDemo, refreshUser } = useAuth();
 
   const [internalModels, setInternalModels] = useState<Model[]>(propModels || []);
   const models = (propModels && propModels.length > 0 ? propModels : internalModels).filter(
@@ -78,20 +77,20 @@ export const PlaygroundPage: React.FC<PlaygroundPageProps> = ({
       if (onSelectModel) onSelectModel(modelQueryParam);
     }
   }, [modelQueryParam]);
-  const { refreshUser } = useAuth();
+
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
       id: "msg_welcome",
       role: "assistant",
       content:
-        "Choose a model, adjust request parameters if needed, and send a prompt. Powered by Google Gemini (google/gemini-3.5-flash-lite).",
+        "Select a model above, adjust parameters if needed, and send a prompt to test /v1/chat/completions.",
       timestamp: Date.now(),
       model: activeModelId,
     },
   ]);
   const [input, setInput] = useState("");
   const [systemPrompt, setSystemPrompt] = useState(
-    "You are a helpful, brilliant, and precise AI assistant running via AnyLLM gateway."
+    "You are a concise, precise assistant running via AnyLLM."
   );
   const [showSystemPrompt, setShowSystemPrompt] = useState(false);
   const [showParameters, setShowParameters] = useState(false);
@@ -100,24 +99,32 @@ export const PlaygroundPage: React.FC<PlaygroundPageProps> = ({
   const [isLoading, setIsLoading] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [limitReached, setLimitReached] = useState(false);
-  const FREE_TOKEN_LIMIT = 2000;
-  const isQuotaExceeded =
-    limitReached || Boolean(user && !isDemo && user.tokensUsed >= FREE_TOKEN_LIMIT);
+  const [usageTokens, setUsageTokens] = useState(0);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const abortControllerRef = useRef<boolean>(false);
 
-  const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  };
+  const tokensUsed = user?.tokensUsed ?? usageTokens;
+  const isQuotaExceeded =
+    limitReached || Boolean(user && !isDemo && tokensUsed >= FREE_TOKEN_LIMIT);
 
   useEffect(() => {
-    scrollToBottom();
+    if (!user) {
+      setUsageTokens(0);
+      return;
+    }
+    apiGetUsage()
+      .then((d) => setUsageTokens(d.totalTokens || 0))
+      .catch(() => {});
+  }, [user, messages.length]);
+
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, isLoading]);
 
   const copyText = (text: string, id: string) => {
     navigator.clipboard.writeText(text);
     setCopiedId(id);
-    setTimeout(() => setCopiedId(null), 2000);
+    window.setTimeout(() => setCopiedId(null), 1600);
   };
 
   const clearChat = () => {
@@ -204,7 +211,6 @@ export const PlaygroundPage: React.FC<PlaygroundPageProps> = ({
         )
       );
 
-      // Refresh user to sync token consumption and requestsCount
       await refreshUser();
     } catch (err: any) {
       const rawErrMsg = err.message || "Failed to generate completion";
@@ -217,8 +223,8 @@ export const PlaygroundPage: React.FC<PlaygroundPageProps> = ({
       const errorContent =
         rawErrMsg.includes("Free usage limit reached") ||
         rawErrMsg.includes("payment_required")
-          ? `💳 Payment Required — Free Token Limit Reached\n\n${rawErrMsg}`
-          : `⚠️ Request failed\n\n${rawErrMsg}\n\nTo run a live completion, configure GEMINI_API_KEY in the server environment, or add your own BYOK key in Settings.`;
+          ? `Payment required — free token limit reached.\n\n${rawErrMsg}`
+          : `Request failed: ${rawErrMsg}\n\nVerify GEMINI_API_KEY in the server environment or add a BYOK key in Settings.`;
 
       setMessages((prev) =>
         prev.map((msg) =>
@@ -243,188 +249,206 @@ export const PlaygroundPage: React.FC<PlaygroundPageProps> = ({
   };
 
   const promptSuggestions = [
-    "Write a high-performance Fibonacci function in Rust",
-    "Explain quantum computing simply in 3 bullets",
-    "Compare LLM routing architectures: Gateway vs Proxy",
-    "Create a clean system design diagram for AnyLLM",
+    "Write a Fibonacci function in Rust",
+    "Summarize HTTP SSE streaming in 3 bullets",
+    "Compare API gateway vs reverse proxy",
+    "Draft a concise healthcheck endpoint spec",
   ];
 
   return (
-    <div className="flex flex-col h-[calc(100vh-8.5rem)] rounded-2xl border border-slate-800 bg-slate-950/70 overflow-hidden shadow-2xl">
-      {/* Top Studio Controls */}
-      <div className="flex flex-wrap items-center justify-between border-b border-slate-800/80 bg-slate-900/80 px-4 py-3 gap-3">
-        {/* Model Selector */}
-        <div className="flex items-center space-x-3">
+    <div className="surface flex flex-col h-[calc(100vh-6.5rem)] overflow-hidden">
+      {/* Top Toolbar */}
+      <div
+        className="flex flex-wrap items-center justify-between px-4 py-2.5 gap-3"
+        style={{
+          backgroundColor: "var(--bg-subtle)",
+          borderBottom: "1px solid var(--border-hairline)",
+        }}
+      >
+        <div className="flex items-center gap-2">
           <div className="relative">
             <select
               value={activeModelId}
               onChange={(e) => handleSelectModel(e.target.value)}
-              className="appearance-none pl-9 pr-8 py-2.5 rounded-xl bg-slate-950 border border-slate-700/80 text-sm font-semibold text-slate-100 hover:border-emerald-500/60 focus:outline-none focus:ring-1 focus:ring-emerald-500/60 transition cursor-pointer"
+              aria-label="Select model"
+              className="input-control appearance-none pl-3 pr-8 py-1.5 text-xs font-mono font-medium cursor-pointer"
             >
-              {models.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.name ? `${m.name} (${m.id})` : m.id}
-                </option>
-              ))}
+              {models.length > 0 ? (
+                models.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.name ? `${m.name} (${m.id})` : m.id}
+                  </option>
+                ))
+              ) : (
+                <option value={activeModelId}>{activeModelId}</option>
+              )}
             </select>
-            <Sparkles className="w-4 h-4 text-emerald-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <ChevronDown className="w-4 h-4 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <ChevronDown
+              className="h-3.5 w-3.5 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
+              style={{ color: "var(--text-muted)" } as any}
+              strokeWidth={1.5}
+            />
           </div>
 
           <button
+            type="button"
             onClick={() => setShowSystemPrompt(!showSystemPrompt)}
-            className={`px-4 py-2 rounded-xl text-sm font-medium border transition ${
-              showSystemPrompt
-                ? "bg-emerald-500/10 text-emerald-300 border-emerald-500/30"
-                : "bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200"
-            }`}
+            className="px-2.5 py-1.5 text-xs font-medium transition-colors"
+            style={{
+              borderRadius: "var(--radius-md)",
+              backgroundColor: showSystemPrompt ? "var(--accent-subtle)" : "var(--bg-surface)",
+              color: showSystemPrompt ? "var(--accent-text)" : "var(--text-secondary)",
+              border: showSystemPrompt
+                ? "1px solid var(--accent)"
+                : "1px solid var(--border-hairline)",
+            }}
           >
-            System Prompt
+            System prompt
           </button>
         </div>
 
-        {/* Right Tools */}
-        <div className="flex items-center space-x-2.5">
+        <div className="flex items-center gap-1.5">
           <button
+            type="button"
             onClick={() => setShowParameters(!showParameters)}
-            className={`flex items-center space-x-2 px-4 py-2 rounded-xl text-sm font-medium border transition ${
-              showParameters
-                ? "bg-emerald-500/10 text-emerald-300 border-emerald-500/30"
-                : "bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200"
-            }`}
+            className="px-2.5 py-1.5 text-xs font-medium inline-flex items-center gap-1.5 transition-colors"
+            style={{
+              borderRadius: "var(--radius-md)",
+              backgroundColor: showParameters ? "var(--accent-subtle)" : "var(--bg-surface)",
+              color: showParameters ? "var(--accent-text)" : "var(--text-secondary)",
+              border: showParameters
+                ? "1px solid var(--accent)"
+                : "1px solid var(--border-hairline)",
+            }}
           >
-            <SlidersHorizontal className="w-4 h-4" />
+            <SlidersHorizontal className="h-3.5 w-3.5" strokeWidth={1.5} />
             <span>Parameters</span>
           </button>
 
           <button
+            type="button"
             onClick={clearChat}
             disabled={messages.length === 0}
-            className="p-2.5 rounded-xl bg-slate-950 border border-slate-800 text-slate-400 hover:text-rose-400 transition disabled:opacity-40"
-            title="Clear Chat"
+            className="btn-secondary p-1.5"
+            title="Clear chat"
+            aria-label="Clear chat"
           >
-            <Trash2 className="w-4 h-4" />
+            <Trash2 className="h-3.5 w-3.5" strokeWidth={1.5} />
           </button>
 
           <button
+            type="button"
             onClick={exportChat}
             disabled={messages.length === 0}
-            className="p-2.5 rounded-xl bg-slate-950 border border-slate-800 text-slate-400 hover:text-slate-200 transition disabled:opacity-40"
+            className="btn-secondary p-1.5"
             title="Export JSON"
+            aria-label="Export JSON"
           >
-            <Download className="w-4 h-4" />
+            <Download className="h-3.5 w-3.5" strokeWidth={1.5} />
           </button>
         </div>
       </div>
 
-
-      {/* System Prompt Bar */}
+      {/* Quota Banner */}
       {isQuotaExceeded && (
-        <div className="mx-4 mt-3 p-3.5 rounded-xl bg-amber-500/15 border border-amber-500/40 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-          <div className="flex items-center space-x-2.5 text-sm text-amber-200">
-            <AlertCircle className="w-4 h-4 text-amber-400 shrink-0" />
+        <div
+          className="mx-4 mt-3 px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
+          style={{
+            backgroundColor: "var(--status-warn-bg)",
+            border: "1px solid var(--status-warn-border)",
+            color: "var(--status-warn)",
+            borderRadius: "var(--radius-md)",
+          }}
+        >
+          <span className="inline-flex items-center gap-2">
+            <AlertCircle className="h-4 w-4 shrink-0" strokeWidth={1.5} />
             <span>
               <strong>Free usage limit reached ({FREE_TOKEN_LIMIT.toLocaleString()} tokens).</strong>{" "}
-              You need to pay to use more tokens, or add your own BYOK API key in Settings.
+              Upgrade to continue or configure your own BYOK key in Settings.
             </span>
-          </div>
+          </span>
           {onOpenSettings && (
             <button
               type="button"
               onClick={onOpenSettings}
-              className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs whitespace-nowrap transition shrink-0"
+              className="btn-secondary px-2.5 py-1 text-xs shrink-0"
             >
-              Add BYOK Key
+              <Settings className="h-3.5 w-3.5" strokeWidth={1.5} />
+              <span>Add BYOK key</span>
             </button>
           )}
         </div>
       )}
 
+      {/* System Prompt */}
       {showSystemPrompt && (
-        <div className="p-3 border-b border-slate-800/80 bg-slate-900/40 flex items-center space-x-3 text-sm">
-          <span className="font-semibold text-slate-400 shrink-0 uppercase tracking-wider text-xs">
-            System:
-          </span>
+        <div
+          className="px-4 py-2.5 flex items-center gap-3 text-xs"
+          style={{
+            backgroundColor: "var(--bg-subtle)",
+            borderBottom: "1px solid var(--border-hairline)",
+          }}
+        >
+          <label htmlFor="pg-system-prompt" className="font-medium shrink-0" style={{ color: "var(--text-secondary)" }}>
+            System
+          </label>
           <input
+            id="pg-system-prompt"
             type="text"
             value={systemPrompt}
             onChange={(e) => setSystemPrompt(e.target.value)}
-            placeholder="Set instructions for model behavior..."
-            className="flex-1 bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2 text-slate-200 text-sm focus:outline-none focus:border-emerald-500/50"
+            placeholder="System instructions..."
+            className="input-control flex-1 px-3 py-1.5 text-xs"
           />
         </div>
       )}
 
-      {/* Chat Messages + Parameters Sidebar */}
+      {/* Messages + Parameters */}
       <div className="flex-1 flex overflow-hidden">
-        {/* Messages Feed */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5">
+        <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
           {messages.map((msg) => {
             const isUser = msg.role === "user";
             return (
               <div
                 key={msg.id}
-                className={`flex gap-3 max-w-4xl ${
-                  isUser ? "ml-auto justify-end" : "mr-auto justify-start"
-                }`}
+                className={`flex flex-col max-w-3xl ${isUser ? "ml-auto items-end" : "mr-auto items-start"}`}
               >
-                {!isUser && (
-                  <div className="w-8 h-8 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 shrink-0 mt-1">
-                    <Bot className="w-4 h-4" />
-                  </div>
-                )}
-
                 <div
-                  className={`space-y-1.5 max-w-[85%] ${
-                    isUser ? "items-end" : "items-start"
-                  }`}
+                  className="px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap"
+                  style={{
+                    borderRadius: "var(--radius-lg)",
+                    backgroundColor: isUser ? "var(--accent)" : "var(--bg-subtle)",
+                    color: isUser ? "var(--accent-fg)" : "var(--text-primary)",
+                    border: isUser ? "1px solid var(--accent)" : "1px solid var(--border-hairline)",
+                  }}
                 >
-                  <div
-                    className={`rounded-2xl px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap ${
-                      isUser
-                        ? "bg-emerald-600 text-slate-950 font-medium shadow-md shadow-emerald-950/20"
-                        : "bg-slate-900 border border-slate-800/90 text-slate-200 shadow-md"
-                    }`}
-                  >
-                    {msg.content}
-                    {msg.content.includes("⚠️ Upstream Provider Setup Required") && onOpenSettings && (
-                      <div className="mt-3 pt-3 border-t border-slate-800/80 flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={onOpenSettings}
-                          className="px-3.5 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs transition shadow-sm flex items-center space-x-1.5"
-                        >
-                          <Settings className="w-3.5 h-3.5" />
-                          <span>Configure BYOK Key</span>
-                        </button>
-                      </div>
-                    )}
-                  </div>
+                  {msg.content || (isLoading && !isUser ? "..." : "")}
+                </div>
 
-                  <div className="flex items-center space-x-2 text-[11px] text-slate-500 px-1">
-                    <span>
-                      {new Date(msg.timestamp).toLocaleTimeString([], {
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })}
-                    </span>
-                    {msg.latencyMs ? <span>• {msg.latencyMs}ms</span> : null}
-                    {msg.tokenCount ? <span>• ~{msg.tokenCount} tok</span> : null}
-                    {msg.model && !isUser && (
-                      <span className="font-mono text-slate-400">• {msg.model}</span>
-                    )}
+                <div className="flex items-center gap-2 mt-1 px-1 text-[11px] font-mono tabular-nums" style={{ color: "var(--text-muted)" }}>
+                  <span>
+                    {new Date(msg.timestamp).toLocaleTimeString([], {
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })}
+                  </span>
+                  {msg.latencyMs ? <span>· {msg.latencyMs}ms</span> : null}
+                  {msg.tokenCount ? <span>· ~{msg.tokenCount} tok</span> : null}
+                  {msg.model && !isUser && <span>· {msg.model}</span>}
+                  {msg.content && (
                     <button
+                      type="button"
                       onClick={() => copyText(msg.content, msg.id)}
-                      className="hover:text-slate-300 transition p-0.5"
-                      title="Copy Message"
+                      className="btn-ghost p-0.5"
+                      aria-label="Copy message"
                     >
                       {copiedId === msg.id ? (
-                        <Check className="w-3.5 h-3.5 text-emerald-400" />
+                        <Check className="h-3 w-3" style={{ color: "var(--status-ok)" } as any} strokeWidth={1.5} />
                       ) : (
-                        <Copy className="w-3.5 h-3.5" />
+                        <Copy className="h-3 w-3" strokeWidth={1.5} />
                       )}
                     </button>
-                  </div>
+                  )}
                 </div>
               </div>
             );
@@ -432,69 +456,86 @@ export const PlaygroundPage: React.FC<PlaygroundPageProps> = ({
           <div ref={messagesEndRef} />
         </div>
 
-        {/* Parameters Sidebar */}
         {showParameters && (
-          <div className="w-72 border-l border-slate-800 bg-slate-900/70 p-5 space-y-6 text-sm text-slate-300 overflow-y-auto">
-            <div>
-              <div className="flex items-center justify-between mb-2">
-                <span className="font-semibold text-slate-200">Temperature</span>
-                <span className="font-mono text-emerald-400">{temperature}</span>
+          <aside
+            className="w-64 p-4 space-y-5 text-xs overflow-y-auto shrink-0"
+            style={{
+              backgroundColor: "var(--bg-subtle)",
+              borderLeft: "1px solid var(--border-hairline)",
+            }}
+          >
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <label htmlFor="pg-temp" className="font-medium" style={{ color: "var(--text-primary)" }}>
+                  Temperature
+                </label>
+                <span className="font-mono tabular-nums" style={{ color: "var(--text-secondary)" }}>
+                  {temperature}
+                </span>
               </div>
               <input
+                id="pg-temp"
                 type="range"
                 min="0"
                 max="2"
                 step="0.05"
                 value={temperature}
                 onChange={(e) => setTemperature(parseFloat(e.target.value))}
-                className="w-full accent-emerald-500 cursor-pointer"
+                className="w-full cursor-pointer"
               />
-              <span className="text-xs text-slate-500 mt-1 block">
-                Lower = analytical; Higher = creative.
-              </span>
             </div>
 
-            <div>
-              <div className="flex items-center justify-between mb-2">
-                <span className="font-semibold text-slate-200">Max Tokens</span>
-                <span className="font-mono text-emerald-400">{maxTokens}</span>
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <label htmlFor="pg-max-tokens" className="font-medium" style={{ color: "var(--text-primary)" }}>
+                  Max tokens
+                </label>
+                <span className="font-mono tabular-nums" style={{ color: "var(--text-secondary)" }}>
+                  {maxTokens}
+                </span>
               </div>
               <input
+                id="pg-max-tokens"
                 type="range"
                 min="256"
                 max="8192"
                 step="256"
                 value={maxTokens}
-                onChange={(e) => setMaxTokens(parseInt(e.target.value))}
-                className="w-full accent-emerald-500 cursor-pointer"
+                onChange={(e) => setMaxTokens(parseInt(e.target.value, 10))}
+                className="w-full cursor-pointer"
               />
-              <span className="text-xs text-slate-500 mt-1 block">
-                Upper token generation limit.
-              </span>
             </div>
 
-            <div className="pt-4 border-t border-slate-800/80">
-              <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider block mb-2">
-                Routing Info
-              </span>
-              <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-400 space-y-1">
-                <div className="text-slate-200 font-medium">Direct Gateway Route</div>
-                <p>Requests are forwarded to the provider configured for the selected model in <code className="text-emerald-400">config/config.yaml</code>.</p>
+            <div className="pt-3 space-y-1" style={{ borderTop: "1px solid var(--border-hairline)" }}>
+              <div className="font-medium" style={{ color: "var(--text-primary)" }}>
+                Route
               </div>
+              <p style={{ color: "var(--text-muted)" }}>
+                Forwards to the configured provider in <code className="code-inline">config/config.yaml</code>.
+              </p>
             </div>
-          </div>
+          </aside>
         )}
       </div>
 
       {/* Prompt Suggestions */}
       {messages.length <= 1 && (
-        <div className="px-4 py-2 border-t border-slate-800/50 bg-slate-900/30 flex items-center gap-2 overflow-x-auto scrollbar-none">
-          <span className="text-xs uppercase font-semibold text-slate-500 shrink-0">Try:</span>
+        <div
+          className="px-4 py-2 flex items-center gap-1.5 overflow-x-auto"
+          style={{
+            backgroundColor: "var(--bg-subtle)",
+            borderTop: "1px solid var(--border-hairline)",
+          }}
+        >
+          <span className="text-[11px] shrink-0 mr-1" style={{ color: "var(--text-muted)" }}>
+            Examples:
+          </span>
           {promptSuggestions.map((prompt, idx) => (
             <button
               key={idx}
+              type="button"
               onClick={() => setInput(prompt)}
-              className="text-xs px-3 py-1.5 rounded-full bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800 hover:border-slate-700 whitespace-nowrap transition"
+              className="btn-secondary px-2.5 py-1 text-xs whitespace-nowrap"
             >
               {prompt}
             </button>
@@ -502,53 +543,61 @@ export const PlaygroundPage: React.FC<PlaygroundPageProps> = ({
         </div>
       )}
 
-      {/* Input Area */}
-      <div className="border-t border-slate-800/80 bg-slate-900/80 p-3 sm:p-4">
-        <div className="relative flex items-end rounded-xl border border-slate-700/80 bg-slate-950 focus-within:border-emerald-500/60 focus-within:ring-1 focus-within:ring-emerald-500/60 transition">
+      {/* Composer */}
+      <div
+        className="p-3"
+        style={{
+          backgroundColor: "var(--bg-surface)",
+          borderTop: "1px solid var(--border-hairline)",
+        }}
+      >
+        <div className="input-control flex items-end gap-2 p-2">
           <textarea
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder="Type your prompt here... (Shift+Enter for newline)"
+            placeholder="Write a prompt... (Enter to send, Shift+Enter for newline)"
             rows={2}
-            className="w-full resize-none bg-transparent px-4 py-3 text-sm text-slate-100 placeholder-slate-500 focus:outline-none disabled:opacity-60"
+            className="w-full resize-none bg-transparent px-2 py-1.5 text-sm focus:outline-none"
+            style={{ color: "var(--text-primary)" }}
           />
-
-          <div className="p-2 shrink-0">
-            {isLoading ? (
-              <button
-                onClick={() => {
-                  abortControllerRef.current = true;
-                  setIsLoading(false);
-                }}
-                className="p-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold transition"
-                title="Stop Generation"
-              >
-                <StopCircle className="w-5 h-5" />
-              </button>
-            ) : (
-              <button
-                onClick={handleSend}
-                disabled={!input.trim()}
-                className="p-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold transition disabled:opacity-40 shadow-md"
-                title="Send Message"
-              >
-                <Send className="w-4 h-4" />
-              </button>
-            )}
-          </div>
+          {isLoading ? (
+            <button
+              type="button"
+              onClick={() => {
+                abortControllerRef.current = true;
+                setIsLoading(false);
+              }}
+              className="btn-secondary p-2 shrink-0"
+              title="Stop generation"
+              aria-label="Stop generation"
+            >
+              <StopCircle className="h-4 w-4" strokeWidth={1.5} />
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={handleSend}
+              disabled={!input.trim()}
+              className="btn-primary p-2 shrink-0"
+              title="Send message"
+              aria-label="Send message"
+            >
+              <Send className="h-4 w-4" strokeWidth={1.5} />
+            </button>
+          )}
         </div>
 
-        <div className="flex items-center justify-between text-xs text-slate-500 mt-2 px-1">
+        <div className="flex items-center justify-between text-xs mt-2 px-1" style={{ color: "var(--text-muted)" }}>
           <span>
-            Active Gateway: <strong className="text-slate-400">AnyLLM</strong>
+            Endpoint: <code className="code-inline">/v1/chat/completions</code>
             {user && !isDemo && (
-              <span className="ml-2 text-slate-400">
-                • Usage: <strong className="text-emerald-400">{user.tokensUsed.toLocaleString()}</strong> / {FREE_TOKEN_LIMIT.toLocaleString()} free tokens
+              <span className="ml-2 font-mono tabular-nums">
+                · {tokensUsed.toLocaleString()} / {FREE_TOKEN_LIMIT.toLocaleString()} tokens used
               </span>
             )}
           </span>
-          <span>Unified Gateway API (/v1/chat/completions)</span>
+          <span>SSE streaming enabled</span>
         </div>
       </div>
     </div>

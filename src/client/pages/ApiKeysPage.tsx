@@ -1,21 +1,12 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2025 AnyLLM
 
-import React, { useState, useEffect } from "react";
-import {
-  KeyRound,
-  Plus,
-  Copy,
-  Check,
-  Trash2,
-  ShieldCheck,
-  Terminal,
-  Lock,
-  UserPlus,
-} from "lucide-react";
-import { UserApiKey } from "../types";
-import { apiGetKeys, apiCreateKey, apiDeleteKey } from "../api";
+import React, { useEffect, useState } from "react";
+import { Check, Copy, Lock, Plus, Trash2, X } from "lucide-react";
+import { Link } from "react-router-dom";
+import { apiCreateKey, apiDeleteKey, apiGetKeys } from "../api";
 import { useAuth } from "../context/AuthContext";
+import { UserApiKey } from "../types";
 
 interface ApiKeysPageProps {
   onOpenAuth?: (tab?: "signin" | "signup") => void;
@@ -29,6 +20,11 @@ export const ApiKeysPage: React.FC<ApiKeysPageProps> = ({ onOpenAuth }) => {
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [loading, setLoading] = useState(false);
+
+  const origin =
+    typeof window !== "undefined" && window.location.origin
+      ? window.location.origin
+      : "http://127.0.0.1:3000";
 
   const loadKeys = async () => {
     if (!user) {
@@ -47,10 +43,19 @@ export const ApiKeysPage: React.FC<ApiKeysPageProps> = ({ onOpenAuth }) => {
     loadKeys();
   }, [user]);
 
+  useEffect(() => {
+    if (!isModalOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setIsModalOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isModalOpen]);
+
   const copyKey = (text: string, id: string) => {
     navigator.clipboard.writeText(text);
     setCopiedId(id);
-    setTimeout(() => setCopiedId(null), 2000);
+    window.setTimeout(() => setCopiedId(null), 1600);
   };
 
   const handleCreate = async (e: React.FormEvent) => {
@@ -79,233 +84,275 @@ export const ApiKeysPage: React.FC<ApiKeysPageProps> = ({ onOpenAuth }) => {
   };
 
   return (
-    <div className="space-y-8 max-w-5xl mx-auto pb-12">
+    <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-800">
+      <div
+        className="pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+        style={{ borderBottom: "1px solid var(--border-hairline)" }}
+      >
         <div>
-          <h1 className="text-2xl font-bold text-white flex items-center space-x-2.5">
-            <KeyRound className="w-6 h-6 text-emerald-400" />
-            <span>API Keys & Credentials</span>
+          <h1 className="text-2xl font-semibold tracking-tight" style={{ color: "var(--text-primary)" }}>
+            API keys
           </h1>
-          <p className="text-sm text-slate-400 mt-1">
-            Generate and manage access keys for Cursor, Continue, LangChain, or your custom agents.
+          <p className="text-sm mt-1" style={{ color: "var(--text-secondary)" }}>
+            Create and revoke bearer keys used by client SDKs or scripts.
           </p>
         </div>
 
         {user ? (
           <button
+            type="button"
             onClick={() => {
               setCreatedSecret(null);
               setIsModalOpen(true);
             }}
-            className="inline-flex items-center space-x-2 px-5 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm transition shadow-lg self-start sm:self-auto"
+            className="btn-primary px-3.5 py-1.5 text-xs self-start sm:self-auto"
           >
-            <Plus className="w-4 h-4" />
-            <span>Create New Key</span>
+            <Plus className="h-3.5 w-3.5" strokeWidth={1.5} />
+            <span>Create key</span>
+          </button>
+        ) : onOpenAuth ? (
+          <button
+            type="button"
+            onClick={() => onOpenAuth("signin")}
+            className="btn-primary px-3.5 py-1.5 text-xs self-start sm:self-auto"
+          >
+            Sign in to create keys
           </button>
         ) : (
-          <button
-            onClick={() => onOpenAuth?.("signup")}
-            className="inline-flex items-center space-x-2 px-5 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm transition shadow-lg self-start sm:self-auto"
-          >
-            <UserPlus className="w-4 h-4" />
-            <span>Sign In to Create Keys</span>
-          </button>
+          <Link to="/login" className="btn-primary px-3.5 py-1.5 text-xs self-start sm:self-auto">
+            Sign in to create keys
+          </Link>
         )}
       </div>
 
-      {/* Security Note */}
-      <div className="p-4 rounded-2xl border border-slate-800 bg-slate-900/50 flex items-center space-x-3 text-sm text-slate-400">
-        <Lock className="w-5 h-5 text-emerald-400 shrink-0" />
-        <p>
-          Keys are stored as SHA-256 hashes on your local database. Full key secrets are shown only once upon generation and never stored in plain text.
-        </p>
+      {/* Security note */}
+      <div className="surface-subtle px-4 py-3 flex items-center gap-2.5 text-xs" style={{ color: "var(--text-secondary)" }}>
+        <Lock className="h-4 w-4 shrink-0" style={{ color: "var(--text-muted)" } as any} strokeWidth={1.5} />
+        <span>
+          Keys are hashed with SHA-256 on the server. Full secrets are displayed once at creation time.
+        </span>
       </div>
 
       {/* Keys Table */}
-      <div className="rounded-2xl border border-slate-800 bg-slate-900/60 overflow-hidden shadow-xl">
-        <div className="p-4 border-b border-slate-800/80 bg-slate-900 flex items-center justify-between text-xs font-semibold text-slate-400 uppercase tracking-wider">
-          <span>Key Label</span>
-          <div className="flex items-center space-x-8 pr-4">
-            <span className="hidden sm:inline">Created</span>
-            <span>Masked Credential</span>
-            <span>Revoke</span>
+      <div className="surface overflow-hidden">
+        {keys.length > 0 ? (
+          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="API keys table">
+            <table className="w-full min-w-[540px] text-left border-collapse text-sm">
+              <thead>
+                <tr
+                  style={{
+                    backgroundColor: "var(--bg-subtle)",
+                    borderBottom: "1px solid var(--border-hairline)",
+                    color: "var(--text-secondary)",
+                  }}
+                >
+                  <th scope="col" className="px-4 py-2 font-medium">Name</th>
+                  <th scope="col" className="px-4 py-2 font-medium">Credential</th>
+                  <th scope="col" className="px-4 py-2 font-medium">Created</th>
+                  <th scope="col" className="px-4 py-2 font-medium text-right">Revoke</th>
+                </tr>
+              </thead>
+              <tbody>
+                {keys.map((k) => (
+                  <tr
+                    key={k.id}
+                    style={{ borderBottom: "1px solid var(--border-hairline)" }}
+                    className="hover:bg-[var(--bg-hover)] transition-colors"
+                  >
+                    <td className="px-4 py-3 font-medium" style={{ color: "var(--text-primary)" }}>
+                      {k.name}
+                    </td>
+                    <td className="px-4 py-3 font-mono" style={{ color: "var(--text-secondary)" }}>
+                      {k.maskedKey}
+                    </td>
+                    <td className="px-4 py-3 font-mono tabular-nums" style={{ color: "var(--text-muted)" }}>
+                      {new Date(k.createdAt).toLocaleDateString()}
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      <button
+                        type="button"
+                        onClick={() => handleDelete(k.id)}
+                        className="btn-ghost p-1.5"
+                        style={{ color: "var(--status-err)" }}
+                        title="Revoke key"
+                        aria-label={`Revoke ${k.name}`}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" strokeWidth={1.5} />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
-        </div>
-
-        <div className="divide-y divide-slate-800/60">
-          {keys.map((k) => (
-            <div
-              key={k.id}
-              className="p-4 flex items-center justify-between hover:bg-slate-900/90 transition text-sm"
-            >
-              <div className="flex items-center space-x-3">
-                <div className="w-8 h-8 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 font-mono text-xs font-bold">
-                  sk
-                </div>
-                <div>
-                  <div className="font-semibold text-slate-100">{k.name}</div>
-                  <div className="text-xs text-slate-500 sm:hidden">
-                    {new Date(k.createdAt).toLocaleDateString()}
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex items-center space-x-8 pr-2">
-                <span className="text-xs text-slate-400 hidden sm:inline">
-                  {new Date(k.createdAt).toLocaleDateString()}
-                </span>
-
-                <div className="flex items-center space-x-2 bg-slate-950 px-3 py-1.5 rounded-lg border border-slate-800 text-xs font-mono text-slate-300">
-                  <span>{k.maskedKey}</span>
-                </div>
-
-                <button
-                  onClick={() => handleDelete(k.id)}
-                  className="p-2 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 transition"
-                  title="Revoke Key"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
-          ))}
-
-          {keys.length === 0 && (
-            <div className="text-center py-12 px-4 space-y-3">
-              <KeyRound className="w-8 h-8 text-slate-600 mx-auto" />
-              <div className="text-slate-400 text-sm font-medium">
-                {user ? "No API keys created yet." : "Sign in to manage personal API keys."}
-              </div>
-              <p className="text-xs text-slate-500 max-w-sm mx-auto">
-                {user
-                  ? "Generate a new secret key to connect Cursor, Claude Code, Continue, or LangChain to your AnyLLM gateway."
-                  : "Create an account or sign in to generate persistent, secure API keys."}
-              </p>
-              {!user && (
-                <button
-                  onClick={() => onOpenAuth?.("signin")}
-                  className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm font-semibold transition"
-                >
-                  Sign In
-                </button>
-              )}
-            </div>
-          )}
-        </div>
+        ) : (
+          <div className="p-8 text-center space-y-2">
+            <p className="text-sm font-medium" style={{ color: "var(--text-primary)" }}>
+              {user ? "No API keys created yet" : "Sign in to manage API keys"}
+            </p>
+            <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
+              {user
+                ? "Generate a gateway key to authenticate requests from Python, Node.js, or cURL."
+                : "API keys are isolated per user account."}
+            </p>
+            {user && (
+              <button
+                type="button"
+                onClick={() => {
+                  setCreatedSecret(null);
+                  setIsModalOpen(true);
+                }}
+                className="btn-primary px-3 py-1.5 text-xs mt-2"
+              >
+                Create your first key
+              </button>
+            )}
+          </div>
+        )}
       </div>
 
-      {/* Code Snippet Example */}
-      <div className="rounded-2xl border border-slate-800 bg-slate-900/40 p-6 space-y-4">
-        <h3 className="font-bold text-white text-base flex items-center space-x-2">
-          <Terminal className="w-4 h-4 text-emerald-400" />
-          <span>Quick SDK Integration Example</span>
-        </h3>
-        <p className="text-xs text-slate-400 leading-relaxed">
-          Authenticate directly against AnyLLM's unified gateway using the standard OpenAI client:
-        </p>
-
-        <pre className="p-4 rounded-xl bg-slate-950 border border-slate-800 text-xs font-mono text-slate-200 overflow-x-auto leading-relaxed">
-{`from openai import OpenAI
+      {/* SDK Example */}
+      <section className="surface overflow-hidden">
+        <div
+          className="px-4 py-2.5 flex items-center justify-between"
+          style={{
+            backgroundColor: "var(--bg-subtle)",
+            borderBottom: "1px solid var(--border-hairline)",
+          }}
+        >
+          <span className="text-xs font-medium" style={{ color: "var(--text-primary)" }}>
+            Python usage example
+          </span>
+          <button
+            type="button"
+            onClick={() =>
+              copyKey(
+                `from openai import OpenAI\n\nclient = OpenAI(\n    base_url="${origin}/v1",\n    api_key="sk-anyllm-local"\n)\n\nresponse = client.chat.completions.create(\n    model="google/gemini-3.5-flash-lite",\n    messages=[{"role": "user", "content": "Hello"}]\n)\nprint(response.choices[0].message.content)`,
+                "python-snippet"
+              )
+            }
+            className="btn-secondary px-2.5 py-1 text-xs"
+          >
+            {copiedId === "python-snippet" ? "Copied" : "Copy"}
+          </button>
+        </div>
+        <pre
+          className="p-4 text-[13px] font-mono overflow-x-auto leading-relaxed"
+          style={{ color: "var(--text-primary)" }}
+        >{`from openai import OpenAI
 
 client = OpenAI(
-    base_url="http://127.0.0.1:3000/v1",
-    api_key="sk-anyllm-local"  # Or your newly generated AnyLLM user key
+    base_url="${origin}/v1",
+    api_key="sk-anyllm-local"  # Or a generated key above
 )
 
 response = client.chat.completions.create(
     model="google/gemini-3.5-flash-lite",
-    messages=[{"role": "user", "content": "Hello from Python via AnyLLM!"}]
+    messages=[{"role": "user", "content": "Hello"}]
 )
 
-print(response.choices[0].message.content)`}
-        </pre>
-      </div>
+print(response.choices[0].message.content)`}</pre>
+      </section>
 
-      {/* Modal */}
+      {/* Create Key Modal */}
       {isModalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
           onClick={() => setIsModalOpen(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Create API key"
         >
           <div
-            className="w-full max-w-md rounded-2xl border border-slate-700 bg-slate-900 p-6 sm:p-7 shadow-2xl"
+            className="w-full max-w-md p-5 space-y-4"
+            style={{
+              backgroundColor: "var(--bg-surface)",
+              border: "1px solid var(--border-strong)",
+              borderRadius: "var(--radius-lg)",
+              boxShadow: "var(--shadow-popover)",
+            }}
             onClick={(e) => e.stopPropagation()}
           >
+            <div
+              className="flex items-center justify-between pb-3"
+              style={{ borderBottom: "1px solid var(--border-hairline)" }}
+            >
+              <h2 className="text-sm font-semibold" style={{ color: "var(--text-primary)" }}>
+                {createdSecret ? "API key created" : "Create API key"}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setIsModalOpen(false)}
+                className="btn-ghost p-1"
+                aria-label="Close"
+              >
+                <X className="h-4 w-4" strokeWidth={1.5} />
+              </button>
+            </div>
+
             {!createdSecret ? (
-              <form onSubmit={handleCreate}>
-                <h3 className="text-lg font-bold text-white mb-1.5">
-                  Generate AnyLLM API Key
-                </h3>
-                <p className="text-xs text-slate-400 mb-5">
-                  Give your key a descriptive name (e.g. "Cursor IDE", "Backend Service", "Coding Agent").
-                </p>
-
-                <div className="space-y-4 mb-6">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-300 mb-1.5 uppercase tracking-wider">
-                      Key Name
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={newKeyName}
-                      onChange={(e) => setNewKeyName(e.target.value)}
-                      placeholder="e.g. Cursor Assistant"
-                      className="w-full px-4 py-3 rounded-xl bg-slate-950 border border-slate-800 text-slate-200 text-sm focus:outline-none focus:border-emerald-500"
-                    />
-                  </div>
+              <form onSubmit={handleCreate} className="space-y-4">
+                <div className="space-y-1.5">
+                  <label htmlFor="new-key-name" className="block text-xs font-medium" style={{ color: "var(--text-secondary)" }}>
+                    Key name
+                  </label>
+                  <input
+                    id="new-key-name"
+                    type="text"
+                    required
+                    value={newKeyName}
+                    onChange={(e) => setNewKeyName(e.target.value)}
+                    placeholder="e.g. Local CLI or Staging app"
+                    className="input-control w-full px-3 py-2 text-xs"
+                  />
                 </div>
-
-                <div className="flex items-center justify-end space-x-3">
+                <div className="flex items-center justify-end gap-2">
                   <button
                     type="button"
                     onClick={() => setIsModalOpen(false)}
-                    className="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-400 hover:text-white"
+                    className="btn-secondary px-3 py-1.5 text-xs"
                   >
                     Cancel
                   </button>
-                  <button
-                    type="submit"
-                    disabled={loading}
-                    className="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm transition shadow-md disabled:opacity-50"
-                  >
-                    {loading ? "Generating..." : "Generate Key"}
+                  <button type="submit" disabled={loading} className="btn-primary px-3 py-1.5 text-xs">
+                    {loading ? "Generating..." : "Generate key"}
                   </button>
                 </div>
               </form>
             ) : (
-              <div>
-                <div className="w-12 h-12 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 mb-4">
-                  <ShieldCheck className="w-6 h-6" />
-                </div>
-                <h3 className="text-lg font-bold text-white mb-1">
-                  Key Generated Successfully!
-                </h3>
-                <p className="text-xs text-slate-400 mb-4">
-                  Copy your secret key now. For your security, this full secret will never be displayed again.
+              <div className="space-y-4">
+                <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
+                  Copy this secret key now. For security, it will not be shown again.
                 </p>
-
-                <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between font-mono text-xs text-emerald-300 mb-6">
-                  <span className="truncate mr-2">{createdSecret}</span>
+                <div
+                  className="p-2.5 flex items-center justify-between gap-2 font-mono text-xs"
+                  style={{
+                    backgroundColor: "var(--bg-subtle)",
+                    border: "1px solid var(--border-hairline)",
+                    borderRadius: "var(--radius-md)",
+                    color: "var(--text-primary)",
+                  }}
+                >
+                  <span className="truncate">{createdSecret}</span>
                   <button
+                    type="button"
                     onClick={() => copyKey(createdSecret, "newly_created")}
-                    className="p-2 rounded bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 transition shrink-0"
-                    title="Copy Key"
+                    className="btn-secondary px-2 py-1 text-xs shrink-0"
                   >
                     {copiedId === "newly_created" ? (
-                      <Check className="w-4 h-4 text-emerald-400" />
+                      <Check className="h-3.5 w-3.5" style={{ color: "var(--status-ok)" } as any} strokeWidth={1.5} />
                     ) : (
-                      <Copy className="w-4 h-4" />
+                      <Copy className="h-3.5 w-3.5" strokeWidth={1.5} />
                     )}
                   </button>
                 </div>
-
                 <button
+                  type="button"
                   onClick={() => setIsModalOpen(false)}
-                  className="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm transition shadow-lg shadow-emerald-950/40"
+                  className="btn-primary w-full py-2 text-xs"
                 >
-                  I Have Stored This Key Safely
+                  Done
                 </button>
               </div>
             )}

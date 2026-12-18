@@ -30,7 +30,12 @@ chatRouter.post("/completions", async (c) => {
 
     // Enforce free token quota for standard users (bypassed when using BYOK)
     const FREE_TOKEN_LIMIT = 2000;
-    if (authObj?.type !== "byok" && currentUser && !currentUser.isDemo && currentUser.tokensUsed >= FREE_TOKEN_LIMIT) {
+    const effectiveTokensUsed = currentUser
+        ? (typeof currentUser.tokensUsed === "number"
+            ? currentUser.tokensUsed
+            : localDB.getUserUsage(currentUser.id).totalTokens)
+        : 0;
+    if (authObj?.type !== "byok" && currentUser && !currentUser.isDemo && effectiveTokensUsed >= FREE_TOKEN_LIMIT) {
         return c.json({
             error: {
                 message: `Free usage limit reached (${FREE_TOKEN_LIMIT.toLocaleString()} tokens used). Please pay to add more tokens or configure your own BYOK API key in Settings.`,

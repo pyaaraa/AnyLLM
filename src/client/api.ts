@@ -124,6 +124,7 @@ export async function apiGetUsage(): Promise<{
 }> {
     try {
         const res = await fetch(`${BASE_URL}/v1/user/usage`, {
+            credentials: "include",
             headers: { ...getAuthHeaders() },
         });
         if (!res.ok)
@@ -136,13 +137,20 @@ export async function apiGetUsage(): Promise<{
 }
 export async function apiGetKeys(): Promise<UserApiKey[]> {
     try {
-        const res = await fetch(`${BASE_URL}/v1/user/keys`, {
-            headers: { ...getAuthHeaders() },
+        const res = await fetch(`${BASE_URL}/v1/api-keys`, {
+            credentials: "include",
         });
         if (!res.ok)
             return [];
         const data = await res.json();
-        return data.keys || [];
+        return (data.keys || []).map((k: any) => ({
+            id: k.id,
+            userId: "",
+            name: k.name,
+            keyPrefix: k.key_prefix,
+            maskedKey: `${k.key_prefix}••••••••`,
+            createdAt: k.created_at,
+        }));
     }
     catch {
         return [];
@@ -152,20 +160,31 @@ export async function apiCreateKey(name: string): Promise<{
     key: UserApiKey;
     secret: string;
 }> {
-    const res = await fetch(`${BASE_URL}/v1/user/keys`, {
+    const res = await fetch(`${BASE_URL}/v1/api-keys`, {
         method: "POST",
-        headers: { "Content-Type": "application/json", ...getAuthHeaders() },
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name }),
     });
     const data = await res.json();
     if (!res.ok)
         throw new Error(data.error?.message || "Failed to create key");
-    return data;
+    return {
+        key: {
+            id: data.key,
+            userId: "",
+            name,
+            keyPrefix: String(data.key || "").slice(0, 10),
+            maskedKey: `${String(data.key || "").slice(0, 10)}••••••••`,
+            createdAt: Date.now(),
+        },
+        secret: data.key,
+    };
 }
 export async function apiDeleteKey(id: string): Promise<void> {
-    const res = await fetch(`${BASE_URL}/v1/user/keys/${id}`, {
+    const res = await fetch(`${BASE_URL}/v1/api-keys/${id}`, {
         method: "DELETE",
-        headers: { ...getAuthHeaders() },
+        credentials: "include",
     });
     if (!res.ok)
         throw new Error("Failed to revoke key");
@@ -186,6 +205,7 @@ export async function streamChatCompletion({ model, messages, temperature = 0.7,
     const startTime = Date.now();
     const res = await fetch(`${BASE_URL}/v1/chat/completions`, {
         method: "POST",
+        credentials: "include",
         headers: {
             "Content-Type": "application/json",
             ...getAuthHeaders(),

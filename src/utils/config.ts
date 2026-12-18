@@ -1,4 +1,5 @@
 import fs from "fs";
+import path from "path";
 import type { Context } from "hono";
 import yaml from "yaml";
 import type { AnyLLMConfig } from "../types/config.js";
@@ -43,7 +44,16 @@ const applyEnvironmentOverrides = (config: AnyLLMConfig): AnyLLMConfig => {
     const databaseUrl = process.env.DATABASE_URL;
     const authSecret = process.env.BETTER_AUTH_SECRET;
     if (databaseUrl && authSecret) {
-        const baseUrl = process.env.BETTER_AUTH_URL ?? `http://${config.server.host}:${config.server.port}`;
+        const vercelHost = process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.VERCEL_URL;
+        const baseUrl =
+            process.env.BETTER_AUTH_URL ??
+            (vercelHost ? `https://${vercelHost}` : `http://${config.server.host}:${config.server.port}`);
+        const trustedOrigins = Array.from(new Set([
+            baseUrl,
+            ...(baseUrl.includes("127.0.0.1") ? [baseUrl.replace("127.0.0.1", "localhost")] : []),
+            ...(baseUrl.includes("localhost") ? [baseUrl.replace("localhost", "127.0.0.1")] : []),
+            ...(process.env.VERCEL_URL ? [`https://${process.env.VERCEL_URL}`] : []),
+        ]));
         const googleClientId = process.env.GOOGLE_CLIENT_ID;
         const googleClientSecret = process.env.GOOGLE_CLIENT_SECRET;
         config.auth = {
@@ -52,7 +62,7 @@ const applyEnvironmentOverrides = (config: AnyLLMConfig): AnyLLMConfig => {
             better_auth: {
                 secret: authSecret,
                 url: baseUrl,
-                trusted_origins: [baseUrl],
+                trusted_origins: trustedOrigins,
                 social_providers: googleClientId && googleClientSecret
                     ? { google: { clientId: googleClientId, clientSecret: googleClientSecret } }
                     : undefined,
@@ -86,13 +96,31 @@ export const getConfig = (c?: Context<ContextEnv>): AnyLLMConfig => {
         configCache = applyEnvironmentOverrides(yaml.parse(Buffer.from(configFromEnv, "base64").toString("utf8")) as AnyLLMConfig);
         return configCache;
     }
-    if (process.argv.length < 3) {
-        console.log("Loading default config...");
-        configCache = applyEnvironmentOverrides(yaml.parse(fs.readFileSync(new URL("../../config/config.default.example.yaml", import.meta.url)
-            .pathname, "utf8")) as AnyLLMConfig);
+    if (process.argv.length >= 3 && fs.existsSync(process.argv[2])) {
+        console.log(`Loading config from file "${process.argv[2]}"...`);
+        configCache = applyEnvironmentOverrides(yaml.parse(fs.readFileSync(process.argv[2], "utf8")) as AnyLLMConfig);
         return configCache;
     }
-    console.log(`Loading config from file "${process.argv[2]}"...`);
-    configCache = applyEnvironmentOverrides(yaml.parse(fs.readFileSync(process.argv[2], "utf8")) as AnyLLMConfig);
+    const candidates = [
+        path.resolve(process.cwd(), "config/config.yaml"),
+        path.resolve(process.cwd(), "config/config.default.example.yaml"),
+        new URL("../../config/config.default.example.yaml", import.meta.url).pathname,
+    ];
+    for (const candidate of candidates) {
+        if (fs.existsSync(candidate)) {
+            console.log(`Loading config from "${candidate}"...`);
+            configCache = applyEnvironmentOverrides(yaml.parse(fs.readFileSync(candidate, "utf8")) as AnyLLMConfig);
+            return configCache;
+        }
+    }
+    console.log("Loading inline fallback config...");
+    configCache = applyEnvironmentOverrides({
+        server: { host: "0.0.0.0", port: 3000, logging: "prod" },
+        auth: { enabled: false },
+        responses_store: { type: "in_memory" },
+        access_keys: [],
+        providers: {},
+        models: {},
+    } as AnyLLMConfig);
     return configCache;
 };

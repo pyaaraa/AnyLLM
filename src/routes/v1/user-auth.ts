@@ -101,7 +101,8 @@ userAuthRouter.post("/logout", (c) => {
 });
 
 userAuthRouter.get("/usage", (c) => {
-    const user = getSessionUser(c);
+    const betterUser = c.var.auth?.type === "better-auth" ? (c.var.auth as any).user : null;
+    const user = betterUser || getSessionUser(c);
     if (!user) {
         return c.json({ records: [], totalTokens: 0, totalCostSaved: 0 });
     }

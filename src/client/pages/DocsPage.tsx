@@ -1,203 +1,291 @@
 import React, { useState } from "react";
-import { BookOpen, Copy, Check, Terminal, Code2, } from "lucide-react";
+import { Check, Copy } from "lucide-react";
+
 export const DocsPage: React.FC = () => {
-    const [activeTab, setActiveTab] = useState("curl");
-    const [copiedId, setCopiedId] = useState<string | null>(null);
-    const copyCode = (text: string, id: string) => {
-        navigator.clipboard.writeText(text);
-        setCopiedId(id);
-        setTimeout(() => setCopiedId(null), 2000);
-    };
-    const snippets: Record<string, {
-        title: string;
-        lang: string;
-        code: string;
-    }> = {
-        curl: {
-            title: "cURL (OpenAI Compatible)",
-            lang: "bash",
-            code: `curl http://127.0.0.1:3000/v1/chat/completions \\
+  const [activeTab, setActiveTab] = useState("curl");
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  const origin =
+    typeof window !== "undefined" && window.location.origin
+      ? window.location.origin
+      : "http://127.0.0.1:3000";
+  const baseUrl = `${origin}/v1`;
+
+  const copyCode = (text: string, id: string) => {
+    navigator.clipboard.writeText(text);
+    setCopiedId(id);
+    window.setTimeout(() => setCopiedId(null), 1600);
+  };
+
+  const snippets: Record<string, { title: string; code: string }> = {
+    curl: {
+      title: "cURL",
+      code: `curl ${baseUrl}/chat/completions \\
   -H "Content-Type: application/json" \\
   -H "Authorization: Bearer sk-anyllm-local" \\
   -d '{
     "model": "google/gemini-3.5-flash-lite",
     "messages": [
-      { "role": "system", "content": "You are a helpful assistant." },
-      { "role": "user", "content": "Hello AnyLLM!" }
+      { "role": "system", "content": "You are a concise assistant." },
+      { "role": "user", "content": "Summarize HTTP SSE streaming in two sentences." }
     ],
-    "temperature": 0.7
+    "stream": false
   }'`,
-        },
-        python_openai: {
-            title: "Python (OpenAI SDK)",
-            lang: "python",
-            code: `from openai import OpenAI
+    },
+    python: {
+      title: "Python",
+      code: `from openai import OpenAI
 
-# Initialize client pointing to AnyLLM local gateway
 client = OpenAI(
-    base_url="http://127.0.0.1:3000/v1",
-    api_key="sk-anyllm-local"  # Or your generated AnyLLM key
+    base_url="${baseUrl}",
+    api_key="sk-anyllm-local",  # Replace with a key from API keys
 )
 
-# Stream response from the configured Gemini model
 stream = client.chat.completions.create(
     model="google/gemini-3.5-flash-lite",
-    messages=[{"role": "user", "content": "Write a python script to merge two sorted lists."}],
-    stream=True
+    messages=[{"role": "user", "content": "Explain consistent hashing briefly."}],
+    stream=True,
 )
 
 for chunk in stream:
-    if chunk.choices[0].delta.content:
-        print(chunk.choices[0].delta.content, end="", flush=True)
-print()`,
-        },
-        node_openai: {
-            title: "Node.js / TypeScript (OpenAI SDK)",
-            lang: "typescript",
-            code: `import OpenAI from "openai";
+    delta = chunk.choices[0].delta.content
+    if delta:
+        print(delta, end="", flush=True)`,
+    },
+    node: {
+      title: "Node.js",
+      code: `import OpenAI from "openai";
 
-const openai = new OpenAI({
-  baseURL: "http://127.0.0.1:3000/v1",
+const client = new OpenAI({
+  baseURL: "${baseUrl}",
   apiKey: "sk-anyllm-local",
 });
 
-async function main() {
-  const completion = await openai.chat.completions.create({
-    model: "google/gemini-3.5-flash-lite",
-    messages: [
-      { role: "system", content: "You are a senior fullstack engineer." },
-      { role: "user", content: "Explain React Server Components vs SSR." }
-    ],
-  });
+const completion = await client.chat.completions.create({
+  model: "google/gemini-3.5-flash-lite",
+  messages: [{ role: "user", content: "Return a JSON object with ok: true." }],
+});
 
-  console.log(completion.choices[0].message.content);
-}
-
-main();`,
-        },
-        anthropic_sdk: {
-            title: "Anthropic SDK (Python)",
-            lang: "python",
-            code: `from anthropic import Anthropic
-
-# AnyLLM supports Anthropic native /v1/messages specification
-client = Anthropic(
-    base_url="http://127.0.0.1:3000",
-    api_key="sk-anyllm-local"
-)
-
-message = client.messages.create(
-    model="google/gemini-3.5-flash-lite",
-    max_tokens=1024,
-    messages=[
-        {"role": "user", "content": "Why is AnyLLM the best local LLM router?"}
-    ]
-)
-
-print(message.content[0].text)`,
-        },
-        vercel_ai: {
-            title: "Vercel AI SDK",
-            lang: "typescript",
-            code: `import { createOpenAI } from "@ai-sdk/openai";
+console.log(completion.choices[0].message.content);`,
+    },
+    vercel_ai: {
+      title: "Vercel AI SDK",
+      code: `import { createOpenAI } from "@ai-sdk/openai";
 import { streamText } from "ai";
 
 const anyllm = createOpenAI({
-  baseURL: "http://127.0.0.1:3000/v1",
+  baseURL: "${baseUrl}",
   apiKey: "sk-anyllm-local",
 });
 
 const { textStream } = await streamText({
   model: anyllm("google/gemini-3.5-flash-lite"),
-  prompt: "What is quantum error correction?",
+  prompt: "Explain exponential backoff with jitter.",
 });
 
 for await (const delta of textStream) {
   process.stdout.write(delta);
 }`,
-        },
-    };
-    return (<div className="space-y-8 max-w-5xl mx-auto pb-12">
-      
-      <div className="pb-6 border-b border-slate-800">
-        <h1 className="text-2xl font-bold text-white flex items-center space-x-2.5">
-          <BookOpen className="w-6 h-6 text-emerald-400"/>
-          <span>Quickstart & SDK Integration</span>
-        </h1>
-        <p className="text-sm text-slate-400 mt-1">
-          AnyLLM acts as a drop-in proxy for all AI applications. Integrate with existing codebases in under 30 seconds.
-        </p>
+    },
+  };
+
+  const endpoints = [
+    {
+      method: "POST",
+      path: "/v1/chat/completions",
+      purpose: "Chat and SSE streaming completions routed to Google Gemini",
+      auth: "Bearer key or session",
+    },
+    {
+      method: "GET",
+      path: "/v1/models",
+      purpose: "List configured models and upstream provider mappings",
+      auth: "Public",
+    },
+    {
+      method: "GET",
+      path: "/v1/providers",
+      purpose: "Inspect configured provider endpoints and base URLs",
+      auth: "Public",
+    },
+    {
+      method: "GET",
+      path: "/api/status",
+      purpose: "Gateway health status, version, and process uptime",
+      auth: "Public",
+    },
+    {
+      method: "POST",
+      path: "/v1/user/keys",
+      purpose: "Generate a scoped gateway API key (hashed server-side)",
+      auth: "Session token",
+    },
+  ];
+
+  return (
+    <div className="space-y-6 max-w-4xl">
+      {/* Header */}
+      <div
+        className="pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+        style={{ borderBottom: "1px solid var(--border-hairline)" }}
+      >
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight" style={{ color: "var(--text-primary)" }}>
+            API documentation
+          </h1>
+          <p className="text-sm mt-1" style={{ color: "var(--text-secondary)" }}>
+            Call AnyLLM using standard HTTP requests or OpenAI-compatible client SDKs.
+          </p>
+        </div>
+
+        <div
+          className="flex items-center gap-2 px-2.5 py-1.5 self-start sm:self-auto"
+          style={{
+            backgroundColor: "var(--bg-subtle)",
+            border: "1px solid var(--border-hairline)",
+            borderRadius: "var(--radius-md)",
+          }}
+        >
+          <span className="text-xs" style={{ color: "var(--text-muted)" }}>Base URL</span>
+          <code className="font-mono text-[13px]" style={{ color: "var(--text-primary)" }}>
+            {baseUrl}
+          </code>
+          <button
+            type="button"
+            onClick={() => copyCode(baseUrl, "docs-base")}
+            className="btn-ghost p-1"
+            aria-label="Copy base URL"
+          >
+            {copiedId === "docs-base" ? (
+              <Check className="h-3.5 w-3.5" style={{ color: "var(--status-ok)" } as any} strokeWidth={1.5} />
+            ) : (
+              <Copy className="h-3.5 w-3.5" strokeWidth={1.5} />
+            )}
+          </button>
+        </div>
       </div>
 
-      
-      <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none">
-        {Object.entries(snippets).map(([key, s]) => {
-            const active = activeTab === key;
-            return (<button key={key} onClick={() => setActiveTab(key)} className={`px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition ${active
-                    ? "bg-emerald-500 text-slate-950 shadow-md shadow-emerald-500/20"
-                    : "bg-slate-900 border border-slate-800 text-slate-400 hover:text-slate-200"}`}>
-              {s.title}
-            </button>);
-        })}
-      </div>
-
-      
-      <div className="rounded-2xl border border-slate-800 bg-slate-950 overflow-hidden shadow-2xl">
-        <div className="px-5 py-3 border-b border-slate-800/80 bg-slate-900/60 flex items-center justify-between">
-          <div className="flex items-center space-x-2">
-            <span className="w-3 h-3 rounded-full bg-rose-500/80"/>
-            <span className="w-3 h-3 rounded-full bg-amber-500/80"/>
-            <span className="w-3 h-3 rounded-full bg-emerald-500/80"/>
-            <span className="text-xs font-mono text-slate-400 ml-2">
-              {snippets[activeTab].title}
-            </span>
+      {/* SDK Snippets */}
+      <section className="surface overflow-hidden">
+        <div
+          className="px-3 flex items-center justify-between"
+          style={{
+            backgroundColor: "var(--bg-subtle)",
+            borderBottom: "1px solid var(--border-hairline)",
+          }}
+        >
+          <div className="flex items-center gap-1 overflow-x-auto" role="tablist" aria-label="Code examples">
+            {Object.entries(snippets).map(([key, item]) => {
+              const active = activeTab === key;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setActiveTab(key)}
+                  className="px-3.5 py-2.5 text-sm font-medium whitespace-nowrap transition-colors"
+                  style={{
+                    color: active ? "var(--text-primary)" : "var(--text-secondary)",
+                    borderBottom: active ? "2px solid var(--accent)" : "2px solid transparent",
+                  }}
+                >
+                  {item.title}
+                </button>
+              );
+            })}
           </div>
 
-          <button onClick={() => copyCode(snippets[activeTab].code, activeTab)} className="flex items-center space-x-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs transition">
-            {copiedId === activeTab ? (<>
-                <Check className="w-3.5 h-3.5 text-emerald-400"/>
-                <span className="text-emerald-400">Copied</span>
-              </>) : (<>
-                <Copy className="w-3.5 h-3.5"/>
+          <button
+            type="button"
+            onClick={() => copyCode(snippets[activeTab].code, activeTab)}
+            className="btn-secondary px-2.5 py-1 text-xs shrink-0"
+          >
+            {copiedId === activeTab ? (
+              <>
+                <Check className="h-3.5 w-3.5" style={{ color: "var(--status-ok)" } as any} strokeWidth={1.5} />
+                <span>Copied</span>
+              </>
+            ) : (
+              <>
+                <Copy className="h-3.5 w-3.5" strokeWidth={1.5} />
                 <span>Copy</span>
-              </>)}
+              </>
+            )}
           </button>
         </div>
 
-        <pre className="p-5 text-xs font-mono text-slate-200 overflow-x-auto leading-relaxed">
+        <pre
+          className="p-4 text-[13px] font-mono overflow-x-auto leading-relaxed"
+          style={{ backgroundColor: "var(--bg-surface)", color: "var(--text-primary)" }}
+        >
           {snippets[activeTab].code}
         </pre>
-      </div>
+      </section>
 
-      
-      <div className="rounded-2xl border border-slate-800 bg-slate-900/40 p-6 space-y-4">
-        <h3 className="font-bold text-white text-base">Supported AnyLLM Endpoints</h3>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs font-mono">
-          <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between">
-            <span className="text-emerald-400 font-semibold">POST /v1/chat/completions</span>
-            <span className="text-slate-400 text-[11px] font-sans">OpenAI Streaming Chat</span>
-          </div>
-          <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between">
-            <span className="text-emerald-400 font-semibold">POST /v1/messages</span>
-            <span className="text-slate-400 text-[11px] font-sans">Anthropic Native Messages</span>
-          </div>
-          <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between">
-            <span className="text-emerald-400 font-semibold">GET /v1/models</span>
-            <span className="text-slate-400 text-[11px] font-sans">Model List & Specs</span>
-          </div>
-          <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between">
-            <span className="text-emerald-400 font-semibold">POST /v1/embeddings</span>
-            <span className="text-slate-400 text-[11px] font-sans">Vector Embeddings</span>
-          </div>
-          <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between">
-            <span className="text-emerald-400 font-semibold">POST /v1/images/generations</span>
-            <span className="text-slate-400 text-[11px] font-sans">Flux, Imagen & DALL-E</span>
-          </div>
-          <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between">
-            <span className="text-emerald-400 font-semibold">POST /v1/audio/transcriptions</span>
-            <span className="text-slate-400 text-[11px] font-sans">Whisper Speech-to-Text</span>
-          </div>
+      {/* Endpoints Table */}
+      <section className="surface overflow-hidden">
+        <div
+          className="px-4 py-3"
+          style={{ borderBottom: "1px solid var(--border-hairline)" }}
+        >
+          <h2 className="text-base font-semibold" style={{ color: "var(--text-primary)" }}>
+            Gateway endpoints
+          </h2>
         </div>
-      </div>
-    </div>);
+
+        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Gateway endpoints table">
+          <table className="w-full min-w-[580px] text-left border-collapse text-sm">
+            <thead>
+              <tr
+                style={{
+                  backgroundColor: "var(--bg-subtle)",
+                  borderBottom: "1px solid var(--border-hairline)",
+                  color: "var(--text-secondary)",
+                }}
+              >
+                <th scope="col" className="px-4 py-2 font-medium">Method</th>
+                <th scope="col" className="px-4 py-2 font-medium">Path</th>
+                <th scope="col" className="px-4 py-2 font-medium">Purpose</th>
+                <th scope="col" className="px-4 py-2 font-medium text-right">Auth</th>
+              </tr>
+            </thead>
+            <tbody>
+              {endpoints.map((ep) => (
+                <tr
+                  key={ep.path}
+                  style={{ borderBottom: "1px solid var(--border-hairline)" }}
+                  className="hover:bg-[var(--bg-hover)] transition-colors"
+                >
+                  <td className="px-4 py-2.5 font-mono font-medium" style={{ color: "var(--accent-text)" }}>
+                    {ep.method}
+                  </td>
+                  <td className="px-4 py-2.5 font-mono" style={{ color: "var(--text-primary)" }}>
+                    {ep.path}
+                  </td>
+                  <td className="px-4 py-2.5" style={{ color: "var(--text-secondary)" }}>
+                    {ep.purpose}
+                  </td>
+                  <td className="px-4 py-2.5 text-right font-mono" style={{ color: "var(--text-muted)" }}>
+                    {ep.auth}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      {/* Authentication & Quota Notes */}
+      <section className="surface p-4 space-y-2 text-sm">
+        <h2 className="text-base font-semibold" style={{ color: "var(--text-primary)" }}>
+          Authentication &amp; BYOK headers
+        </h2>
+        <p style={{ color: "var(--text-secondary)" }}>
+          Standard accounts include a 2,000-token server quota (<code className="code-inline">HTTP 402</code> when exhausted). To bypass the server quota and route with your own upstream provider key, pass{" "}
+          <code className="code-inline">Authorization: Bearer BYOK:&lt;provider_api_key&gt;</code>.
+        </p>
+      </section>
+    </div>
+  );
 };

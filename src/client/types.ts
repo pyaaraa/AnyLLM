@@ -2,6 +2,9 @@ export interface User {
     id: string;
     name: string;
     email: string;
+    isDemo?: boolean;
+    tokensUsed?: number;
+    requestsCount?: number;
 }
 export interface UserApiKey {
     id: string;

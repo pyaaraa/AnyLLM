@@ -1,6 +1,11 @@
 {
   "buildCommand": "pnpm build",
   "outputDirectory": "dist/client",
+  "functions": {
+    "api/index.ts": {
+      "includeFiles": "config/**"
+    }
+  },
   "rewrites": [
     { "source": "/v1/(.*)", "destination": "/api/index" },
     { "source": "/openai/(.*)", "destination": "/api/index" },

@@ -4,6 +4,7 @@
 import React, { useState, useEffect } from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { AuthProvider } from "./context/AuthContext";
+import { ThemeProvider } from "./context/ThemeContext";
 import { PublicLayout } from "./components/PublicLayout";
 import { DashboardLayout } from "./components/DashboardLayout";
 import { ProtectedRoute } from "./components/ProtectedRoute";
@@ -50,7 +51,7 @@ const AnyLLMApp: React.FC = () => {
       <Routes>
         {/* Public & Adaptive Layout Routes */}
         <Route element={<PublicLayout status={status} />}>
-          <Route path="/" element={<HomePage models={models} />} />
+          <Route path="/" element={<HomePage models={models} status={status} />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
           <Route path="/models" element={<ModelsPage models={models} />} />
@@ -77,9 +78,11 @@ const AnyLLMApp: React.FC = () => {
 
 export const App: React.FC = () => {
   return (
-    <AuthProvider>
-      <AnyLLMApp />
-    </AuthProvider>
+    <ThemeProvider>
+      <AuthProvider>
+        <AnyLLMApp />
+      </AuthProvider>
+    </ThemeProvider>
   );
 };
 
