@@ -416,6 +416,10 @@ export const ModelsPage: React.FC<ModelsPageProps> = ({
         )}
       </div>
 
+      <p className="text-xs" style={{ color: "var(--text-muted)" }}>
+        Requests route through an adapter layer (<code className="code-inline">/v1/chat/completions</code> → <code className="code-inline">config/config.yaml</code>); currently serving Google Gemini with additional models coming soon.
+      </p>
+
       {/* Model Detail Modal */}
       {inspectedModel && (
         <div
