@@ -1,79 +1,89 @@
 # AnyLLM
 
-A small TypeScript project that exposes one OpenAI-compatible chat route and a React playground. The supported live route is `openai/gpt-4o-mini` and requires the project owner to configure an OpenAI API key on the server.
+Self-hosted AI gateway and developer console built with **TypeScript**, **React**, **Hono**, **Neon PostgreSQL**, **Drizzle ORM**, and **Better Auth**.
 
-This repository does not provide credits, paid plans, shared model access, health monitoring, or a public provider fallback service.
+- **Live Deployment:** https://any-llm-silk.vercel.app
+- **Active Model Route:** `google/gemini-3.5-flash-lite` (via Google AI Studio; structured around a provider adapter layer to support additional models)
 
-## Run locally
+---
+
+## Key Features
+
+- **Unified Chat & Streaming API (`POST /v1/chat/completions`):** Routes chat and real-time Server-Sent Events (SSE) streaming completions to configured upstream models without exposing server API keys to the browser.
+- **PostgreSQL Authentication & Google OAuth:** Email/password and Google OAuth sign-in backed by **Better Auth**, **Drizzle ORM**, and **Neon PostgreSQL** (`user`, `session`, `account`, `verification`).
+- **API Key Management (`POST /v1/api-keys`):** Generates scoped gateway keys (`sk-anyllm-...`) stored as **SHA-256 hashes** in PostgreSQL (`api_key`), displayed once at creation time.
+- **Token Quota & BYOK:** Enforces a server-side 2,000-token free quota (`HTTP 402` when exceeded) and supports `Authorization: Bearer BYOK:<provider_key>` headers to bypass quota using a personal key.
+- **Developer Console:** Includes a live Playground with SSE streaming, sortable Model Catalog (`/models`), API Docs (`/docs`), API Keys manager, Dark/Light/System themes, and keyboard shortcuts (`/` search, `g h/p/m/d/o/k/s`, `?` help).
+
+---
+
+## Architecture
+
+1. **Request Routing:** Clients or the Playground call `/v1/chat/completions`. Middleware checks session cookies, hashed PostgreSQL API keys, default access keys, or `BYOK:` headers, then dispatches through the provider adapter configured in `config/config.yaml` / environment overrides (`src/utils/config.ts`).
+2. **Persistence:** User accounts, OAuth links, sessions, and hashed API keys persist in Neon PostgreSQL (`src/models/auth.ts`, `src/models/keys.ts`).
+3. **Serverless Deployment:** `api/index.ts` wraps the Hono app with `@hono/node-server/vercel`, while `vercel.json` serves the Vite React build from `dist/client` and routes `/v1/*`, `/api/*` to the serverless handler.
+
+---
+
+## Run Locally
 
 ```bash
 pnpm install
 cp .env.example .env
 ```
 
-Add your OpenAI key to `.env`:
+Set your environment variables in `.env`:
 
 ```env
-OPENAI_API_KEY=sk-...
+GEMINI_API_KEY=your_google_ai_studio_key
+DATABASE_URL=postgresql://...
+BETTER_AUTH_SECRET=your_random_32_char_secret
+BETTER_AUTH_URL=http://127.0.0.1:3000
+GOOGLE_CLIENT_ID=your_google_client_id
+GOOGLE_CLIENT_SECRET=your_google_client_secret
 ```
 
-Then run these commands in separate terminals:
+Apply Drizzle migrations to PostgreSQL:
 
 ```bash
-pnpm dev:server
-pnpm dev:client
+pnpm db:migrate
 ```
 
-Open `http://127.0.0.1:5173`. The gateway runs at `http://127.0.0.1:3000`.
+Start development servers (or build and run production):
 
-## Verify live inference
+```bash
+# Development
+pnpm dev:server
+pnpm dev:client
 
-With `OPENAI_API_KEY` set, this command should return a real response:
+# Production
+pnpm build
+pnpm start
+```
+
+Verify live inference:
 
 ```bash
 curl http://127.0.0.1:3000/v1/chat/completions \
   -H "Content-Type: application/json" \
   -H "Authorization: Bearer sk-anyllm-local" \
   -d '{
-    "model": "openai/gpt-4o-mini",
+    "model": "google/gemini-3.5-flash-lite",
     "messages": [{"role": "user", "content": "Reply with one short sentence."}]
   }'
 ```
 
-`/api/status` and `/v1/models` work without an OpenAI key. A chat request without a valid key returns an upstream error; it does not return a simulated response.
+---
 
-## PostgreSQL and email/Google sign-in
+## Deployment (Vercel + Google OAuth)
 
-The app uses Better Auth with Drizzle and PostgreSQL when these environment values are present:
+1. Import the repository into **Vercel** (output directory `dist/client`, build command `pnpm build` configured in `vercel.json`).
+2. Set `GEMINI_API_KEY`, `DATABASE_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` (`https://your-domain.vercel.app`), `GOOGLE_CLIENT_ID`, and `GOOGLE_CLIENT_SECRET` in Vercel Environment Variables.
+3. In **Google Cloud Console -> OAuth 2.0 Client (Web application)**, add the redirect URI:
+   ```text
+   https://your-domain.vercel.app/v1/auth/better/callback/google
+   ```
 
-```env
-DATABASE_URL=your_postgres_connection_string
-BETTER_AUTH_SECRET=a-long-random-secret
-BETTER_AUTH_URL=http://127.0.0.1:3000
-GOOGLE_CLIENT_ID=...
-GOOGLE_CLIENT_SECRET=...
-```
+## License
 
-Create a PostgreSQL database (for example, a free Neon project), put its connection string in `DATABASE_URL`, then apply the existing Drizzle migration:
-
-```bash
-pnpm db:migrate
-```
-
-For Google OAuth, create a **Web application** OAuth client in Google Cloud Console and add this redirect URI locally:
-
-```text
-http://127.0.0.1:3000/v1/auth/better/callback/google
-```
-
-For deployment, replace the host with the exact HTTPS deployment URL:
-
-```text
-https://your-domain.example/v1/auth/better/callback/google
-```
-
-The redirect URI must exactly match the Google Console value. Both email/password and Google sign-in use the same Better Auth PostgreSQL user/session tables.
-
-## Deployment notes
-
-Run `pnpm build` before deploying. Set all `.env` values in the host's secret/environment-variable settings, never in Git. A deployed app should use a server-side OpenAI key only for a private demo; do not expose a shared key in a public browser app.
+MIT

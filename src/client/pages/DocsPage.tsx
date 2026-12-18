@@ -134,7 +134,7 @@ for await (const delta of textStream) {
             API documentation
           </h1>
           <p className="text-sm mt-1" style={{ color: "var(--text-secondary)" }}>
-            Call AnyLLM using standard HTTP requests or OpenAI-compatible client SDKs.
+            Call AnyLLM using standard HTTP requests or drop-in client SDKs.
           </p>
         </div>
 

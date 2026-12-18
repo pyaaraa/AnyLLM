@@ -139,7 +139,7 @@ export const HomePage: React.FC<HomePageProps> = ({ models = [], status = null }
                   API endpoint
                 </h2>
                 <p className="text-xs mt-0.5" style={{ color: "var(--text-secondary)" }}>
-                  OpenAI-compatible REST &amp; SSE base URL
+                  REST &amp; SSE streaming base URL
                 </p>
               </div>
               <div
