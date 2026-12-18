@@ -9,7 +9,8 @@ auth:
 responses_store:
   type: in_memory
 
-access_keys: []
+access_keys:
+  - sk-anyllm-local
 
 providers:
   google:
