@@ -60,15 +60,6 @@ export async function fetchProviders(): Promise<Provider[]> {
         return [];
     }
 }
-export async function apiDemoLogin(): Promise<{
-    user: User;
-    token: string;
-}> {
-    const res = await fetch(`${BASE_URL}/v1/auth/demo`, { method: "POST" });
-    if (!res.ok)
-        throw new Error("Failed to start free demo session");
-    return await res.json();
-}
 export async function apiRegister(name: string, email: string, password: string): Promise<{
     user: User;
     token: string;
@@ -95,23 +86,6 @@ export async function apiLogin(email: string, password: string): Promise<{
     const data = await res.json();
     if (!res.ok)
         throw new Error(data.error?.message || "Login failed");
-    return data;
-}
-export async function apiGoogleLogin(email?: string, name?: string): Promise<{
-    user?: User;
-    token?: string;
-    url?: string;
-    error?: { message: string; requiredEnv?: string[]; redirectUri?: string };
-}> {
-    const res = await fetch(`${BASE_URL}/v1/auth/google`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, name }),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-        throw new Error(data.error?.message || "Google authentication failed");
-    }
     return data;
 }
 export async function apiGetMe(): Promise<User | null> {

@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Settings, Eye, EyeOff, ShieldCheck, Check, Key, Sliders, Server, User, ArrowRight } from "lucide-react";
+import { Settings, Eye, EyeOff, ShieldCheck, Check, Key, Sliders, ArrowRight } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { Link } from "react-router-dom";
 
@@ -7,7 +7,6 @@ export const SettingsPage: React.FC = () => {
   const { user } = useAuth();
   const [byok, setByok] = useState(localStorage.getItem("anyllm_byok") || "");
   const [activeKey, setActiveKey] = useState(localStorage.getItem("anyllm_active_key") || "sk-anyllm-local");
-  const [routingStrategy, setRoutingStrategy] = useState("failover");
   const [showKey, setShowKey] = useState(false);
   const [showByok, setShowByok] = useState(false);
   const [savedNotice, setSavedNotice] = useState(false);
@@ -53,7 +52,7 @@ export const SettingsPage: React.FC = () => {
             </div>
           </div>
           <span className="px-3 py-1 rounded-full text-xs font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-            {user?.role === "admin" ? "Admin Gateway" : "Active Member"}
+            Active Account
           </span>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2 text-xs">
@@ -116,7 +115,7 @@ export const SettingsPage: React.FC = () => {
             <span>BYOK (Bring Your Own Upstream Key) - Optional</span>
           </div>
           <p className="text-xs text-slate-400">
-            If you want the gateway to use your personal upstream API key (OpenAI, OpenRouter, Anthropic) instead of server-configured keys, specify it below. It will be passed per-request.
+            If you want the gateway to use your personal provider API key instead of the server-configured key, specify it below. It will be passed per-request.
           </p>
           <div>
             <div className="relative">
@@ -138,34 +137,6 @@ export const SettingsPage: React.FC = () => {
             <span className="text-[11px] text-slate-500 mt-1.5 block">
               Stored locally in browser session storage and forwarded via secure headers.
             </span>
-          </div>
-        </div>
-
-        {/* Routing Policy */}
-        <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-6 space-y-4">
-          <div className="flex items-center space-x-2 text-white font-semibold text-base">
-            <Server className="w-5 h-5 text-cyan-400" />
-            <span>Failover & Dispatch Mode</span>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            {[
-              { id: "failover", title: "Priority Failover", desc: "Routes to highest priority provider, fails over on 429 / 5xx" },
-              { id: "lowest-latency", title: "Lowest Latency", desc: "Routes requests based on real-time rolling response times" },
-              { id: "lowest-cost", title: "Lowest Cost", desc: "Selects lowest input/output token pricing among equivalent models" },
-            ].map((strategy) => (
-              <div
-                key={strategy.id}
-                onClick={() => setRoutingStrategy(strategy.id)}
-                className={`p-4 rounded-xl border cursor-pointer transition ${
-                  routingStrategy === strategy.id
-                    ? "border-emerald-500/60 bg-emerald-500/5 text-slate-200"
-                    : "border-slate-800 bg-slate-950/40 text-slate-400 hover:border-slate-700"
-                }`}
-              >
-                <div className="font-semibold text-sm text-white mb-1">{strategy.title}</div>
-                <div className="text-xs text-slate-400">{strategy.desc}</div>
-              </div>
-            ))}
           </div>
         </div>
 

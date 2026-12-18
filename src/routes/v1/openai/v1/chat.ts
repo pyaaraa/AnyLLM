@@ -28,6 +28,18 @@ chatRouter.post("/completions", async (c) => {
         }, 403);
     }
 
+    // Enforce free token quota for standard users (bypassed when using BYOK)
+    const FREE_TOKEN_LIMIT = 2000;
+    if (authObj?.type !== "byok" && currentUser && !currentUser.isDemo && currentUser.tokensUsed >= FREE_TOKEN_LIMIT) {
+        return c.json({
+            error: {
+                message: `Free usage limit reached (${FREE_TOKEN_LIMIT.toLocaleString()} tokens used). Please pay to add more tokens or configure your own BYOK API key in Settings.`,
+                type: "payment_required",
+                code: "payment_required",
+            }
+        }, 402);
+    }
+
     const body = await c.req.json();
     return await iterateModelProviders(c, async (providerCfg, provider) => {
         const reqBody = { ...body } as ChatCompletionCreateParamsBase;

@@ -4,7 +4,6 @@ import type { Context } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { getConfig } from "./config.js";
 import { getDb } from "./database.js";
-import { sendVerificationEmail } from "./email.js";
 import type { ContextEnv } from "../types/hono.js";
 let authCache: ReturnType<typeof betterAuth> | null = null;
 export const getAuth = (c?: Context<ContextEnv>): ReturnType<typeof betterAuth> => {
@@ -17,7 +16,7 @@ export const getAuth = (c?: Context<ContextEnv>): ReturnType<typeof betterAuth> 
         }
         authCache = betterAuth({
             baseURL: cfg.auth.better_auth.url,
-            basePath: "/v1/auth",
+            basePath: "/v1/auth/better",
             trustedOrigins: cfg.auth.better_auth.trusted_origins,
             secret: cfg.auth.better_auth.secret,
             telemetry: {
@@ -28,13 +27,7 @@ export const getAuth = (c?: Context<ContextEnv>): ReturnType<typeof betterAuth> 
             }),
             emailAndPassword: {
                 enabled: true,
-                requireEmailVerification: true,
-            },
-            emailVerification: {
-                sendVerificationEmail: async ({ user, url }) => {
-                    await sendVerificationEmail(user, url, c);
-                },
-                autoSignInAfterVerification: true,
+                requireEmailVerification: false,
             },
             socialProviders: cfg.auth.better_auth.social_providers,
         });

@@ -46,7 +46,7 @@ export const PlaygroundPage: React.FC<PlaygroundPageProps> = ({
   );
 
   const [currentModelId, setCurrentModelId] = useState<string>(
-    modelQueryParam || propSelectedModelId || "openai/gpt-4o"
+    modelQueryParam || propSelectedModelId || "google/gemini-3.5-flash-lite"
   );
 
   const activeModelId = propSelectedModelId || currentModelId;
@@ -78,13 +78,13 @@ export const PlaygroundPage: React.FC<PlaygroundPageProps> = ({
       if (onSelectModel) onSelectModel(modelQueryParam);
     }
   }, [modelQueryParam]);
-  const { user, isDemo, refreshUser } = useAuth();
+  const { refreshUser } = useAuth();
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
       id: "msg_welcome",
       role: "assistant",
       content:
-        "Welcome to the AnyLLM Studio! Choose any model from the dropdown above, adjust parameters on the right, or type a prompt below.",
+        "Choose a model, adjust request parameters if needed, and send a prompt. Powered by Google Gemini (google/gemini-3.5-flash-lite).",
       timestamp: Date.now(),
       model: activeModelId,
     },
@@ -99,10 +99,12 @@ export const PlaygroundPage: React.FC<PlaygroundPageProps> = ({
   const [maxTokens, setMaxTokens] = useState(2048);
   const [isLoading, setIsLoading] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [limitReached, setLimitReached] = useState(false);
+  const FREE_TOKEN_LIMIT = 2000;
+  const isQuotaExceeded =
+    limitReached || Boolean(user && !isDemo && user.tokensUsed >= FREE_TOKEN_LIMIT);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const abortControllerRef = useRef<boolean>(false);
-
-  const isDemoExhausted = Boolean(isDemo && user && user.requestsCount >= 1);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -136,11 +138,6 @@ export const PlaygroundPage: React.FC<PlaygroundPageProps> = ({
 
   const handleSend = async () => {
     if (!input.trim() || isLoading) return;
-
-    if (isDemoExhausted) {
-      onOpenAuth?.("signup");
-      return;
-    }
 
     const userText = input.trim();
     setInput("");
@@ -211,15 +208,17 @@ export const PlaygroundPage: React.FC<PlaygroundPageProps> = ({
       await refreshUser();
     } catch (err: any) {
       const rawErrMsg = err.message || "Failed to generate completion";
-      const isAuthIssue =
-        rawErrMsg.includes("Authentication") ||
-        rawErrMsg.includes("API key") ||
-        rawErrMsg.includes("Unauthorized") ||
-        rawErrMsg.includes("401");
-
-      const errorContent = isAuthIssue
-        ? `⚠️ Upstream Provider Setup Required\n\nNo live API key is configured for route '${activeModelId}'. Upstream providers returned: "${rawErrMsg}".\n\nTo run real completions with this model:\n1. Click Settings ⚙️ and enter your BYOK API key (OpenAI, Anthropic, Gemini, Groq, or OpenRouter).\n2. Or update your provider keys in 'config/config.yaml'.`
-        : `⚠️ AnyLLM Gateway Notice: ${rawErrMsg}`;
+      if (
+        rawErrMsg.includes("Free usage limit reached") ||
+        rawErrMsg.includes("payment_required")
+      ) {
+        setLimitReached(true);
+      }
+      const errorContent =
+        rawErrMsg.includes("Free usage limit reached") ||
+        rawErrMsg.includes("payment_required")
+          ? `💳 Payment Required — Free Token Limit Reached\n\n${rawErrMsg}`
+          : `⚠️ Request failed\n\n${rawErrMsg}\n\nTo run a live completion, configure GEMINI_API_KEY in the server environment, or add your own BYOK key in Settings.`;
 
       setMessages((prev) =>
         prev.map((msg) =>
@@ -286,12 +285,6 @@ export const PlaygroundPage: React.FC<PlaygroundPageProps> = ({
 
         {/* Right Tools */}
         <div className="flex items-center space-x-2.5">
-          {user && (
-            <span className="text-xs font-mono text-slate-400 hidden md:inline px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-800">
-              Balance: <strong className="text-emerald-400">{user.tokenBalance.toLocaleString()} tok</strong>
-            </span>
-          )}
-
           <button
             onClick={() => setShowParameters(!showParameters)}
             className={`flex items-center space-x-2 px-4 py-2 rounded-xl text-sm font-medium border transition ${
@@ -324,40 +317,29 @@ export const PlaygroundPage: React.FC<PlaygroundPageProps> = ({
         </div>
       </div>
 
-      {/* Demo Notification Banner */}
-      {isDemo && isDemoExhausted && (
-        <div className="mx-4 mt-3 p-3.5 rounded-xl bg-gradient-to-r from-emerald-500/20 via-teal-500/15 to-cyan-500/20 border border-emerald-500/40 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-lg">
-          <div className="flex items-center space-x-2.5">
-            <Sparkles className="w-4 h-4 text-emerald-400 shrink-0" />
-            <span className="text-sm font-semibold text-slate-200">
-              🎉 Free demo prompt complete! Sign up for 250,000 free tokens, custom API keys, and multi-provider failover.
-            </span>
-          </div>
-          <button
-            onClick={() => onOpenAuth?.("signup")}
-            className="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs whitespace-nowrap transition shadow-md shrink-0"
-          >
-            Create Developer Account
-          </button>
-        </div>
-      )}
-
-      {isDemo && !isDemoExhausted && (
-        <div className="mx-4 mt-3 px-3.5 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-xs text-emerald-300 flex items-center justify-between">
-          <span className="flex items-center space-x-1.5 font-medium">
-            <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
-            <span>Anonymous Demo Active: 1 real prompt included. Test any model live.</span>
-          </span>
-          <button
-            onClick={() => onOpenAuth?.("signup")}
-            className="underline hover:text-white font-semibold ml-2"
-          >
-            Sign up for full access
-          </button>
-        </div>
-      )}
 
       {/* System Prompt Bar */}
+      {isQuotaExceeded && (
+        <div className="mx-4 mt-3 p-3.5 rounded-xl bg-amber-500/15 border border-amber-500/40 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+          <div className="flex items-center space-x-2.5 text-sm text-amber-200">
+            <AlertCircle className="w-4 h-4 text-amber-400 shrink-0" />
+            <span>
+              <strong>Free usage limit reached ({FREE_TOKEN_LIMIT.toLocaleString()} tokens).</strong>{" "}
+              You need to pay to use more tokens, or add your own BYOK API key in Settings.
+            </span>
+          </div>
+          {onOpenSettings && (
+            <button
+              type="button"
+              onClick={onOpenSettings}
+              className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs whitespace-nowrap transition shrink-0"
+            >
+              Add BYOK Key
+            </button>
+          )}
+        </div>
+      )}
+
       {showSystemPrompt && (
         <div className="p-3 border-b border-slate-800/80 bg-slate-900/40 flex items-center space-x-3 text-sm">
           <span className="font-semibold text-slate-400 shrink-0 uppercase tracking-wider text-xs">
@@ -493,11 +475,11 @@ export const PlaygroundPage: React.FC<PlaygroundPageProps> = ({
 
             <div className="pt-4 border-t border-slate-800/80">
               <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider block mb-2">
-                Failover Policy
+                Routing Info
               </span>
               <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-400 space-y-1">
-                <div className="text-slate-200 font-medium">Automatic Cascade</div>
-                <p>If the designated provider fails, AnyLLM tries backup providers transparently.</p>
+                <div className="text-slate-200 font-medium">Direct Gateway Route</div>
+                <p>Requests are forwarded to the provider configured for the selected model in <code className="text-emerald-400">config/config.yaml</code>.</p>
               </div>
             </div>
           </div>
@@ -527,12 +509,7 @@ export const PlaygroundPage: React.FC<PlaygroundPageProps> = ({
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={handleKeyDown}
-            disabled={isDemoExhausted}
-            placeholder={
-              isDemoExhausted
-                ? "Free demo limit reached. Please create a free developer account to continue..."
-                : "Type your prompt here... (Shift+Enter for newline)"
-            }
+            placeholder="Type your prompt here... (Shift+Enter for newline)"
             rows={2}
             className="w-full resize-none bg-transparent px-4 py-3 text-sm text-slate-100 placeholder-slate-500 focus:outline-none disabled:opacity-60"
           />
@@ -549,14 +526,6 @@ export const PlaygroundPage: React.FC<PlaygroundPageProps> = ({
               >
                 <StopCircle className="w-5 h-5" />
               </button>
-            ) : isDemoExhausted ? (
-              <button
-                onClick={() => onOpenAuth?.("signup")}
-                className="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm transition shadow-md flex items-center space-x-1.5"
-              >
-                <UserPlus className="w-4 h-4" />
-                <span>Sign Up</span>
-              </button>
             ) : (
               <button
                 onClick={handleSend}
@@ -572,9 +541,14 @@ export const PlaygroundPage: React.FC<PlaygroundPageProps> = ({
 
         <div className="flex items-center justify-between text-xs text-slate-500 mt-2 px-1">
           <span>
-            Active Gateway: <strong className="text-slate-400">AnyLLM</strong> (127.0.0.1:3000)
+            Active Gateway: <strong className="text-slate-400">AnyLLM</strong>
+            {user && !isDemo && (
+              <span className="ml-2 text-slate-400">
+                • Usage: <strong className="text-emerald-400">{user.tokensUsed.toLocaleString()}</strong> / {FREE_TOKEN_LIMIT.toLocaleString()} free tokens
+              </span>
+            )}
           </span>
-          <span>OpenRouter & OpenAI Drop-In Compatible</span>
+          <span>Unified Gateway API (/v1/chat/completions)</span>
         </div>
       </div>
     </div>

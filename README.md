@@ -1,196 +1,79 @@
-# AnyLLM 🚀
+# AnyLLM
 
-**AnyLLM** is an open-source, high-performance universal AI gateway, router, and playground — built as an OpenRouter alternative for local and self-hosted environments.
+A small TypeScript project that exposes one OpenAI-compatible chat route and a React playground. The supported live route is `openai/gpt-4o-mini` and requires the project owner to configure an OpenAI API key on the server.
 
-It provides a single unified OpenAI- and Anthropic-compatible API endpoint that intelligently routes prompts to the fastest, cheapest, or highest-availability upstream LLM providers with automatic fallback failover.
+This repository does not provide credits, paid plans, shared model access, health monitoring, or a public provider fallback service.
 
----
-
-## 🌟 Key Features
-
-- **🌐 Unified API Interface**: Full drop-in compatibility with the OpenAI SDK (`/v1/chat/completions`, `/v1/models`, `/v1/embeddings`, `/v1/images/generations`, `/v1/audio/transcriptions`) and Anthropic SDK (`/v1/messages`).
-- **🔀 Smart Multi-Provider Routing & Failover**: Chain multiple providers (e.g. Groq ➔ Cerebras ➔ Fireworks ➔ OpenRouter) with automatic fallback if the primary provider throttles or errors out.
-- **🎨 Interactive React & TypeScript UI**:
-  - **Model Catalog**: Browse models with context window specs, latency benchmarks, and failover routing trees.
-  - **Chat Playground**: Real-time SSE streaming playground with temperature, max tokens, and system prompt controls.
-  - **API Key Management**: Create and manage local `sk-anyllm-...` authentication keys.
-  - **Providers Health**: Diagnostic health checks and live probe latency testing.
-  - **Code Generation**: Instant snippets for cURL, Python, Node.js, and Vercel AI SDK.
-- **🔑 BYOK (Bring Your Own Key) Support**: Allow individual client calls to provide upstream keys directly via `Authorization: Bearer BYOK:<provider_key>` without modifying server configuration.
-- **⚡ Dual-Runtime Ready**: Runs natively on Node.js with Hono and can deploy to Cloudflare Workers edge.
-
----
-
-## 🚀 Quickstart
-
-### 1. Install Dependencies
+## Run locally
 
 ```bash
-# Install root backend dependencies
 pnpm install
-
-# Install frontend dependencies
-cd frontend && pnpm install && cd ..
+cp .env.example .env
 ```
 
-### 2. Configure Providers & Models
+Add your OpenAI key to `.env`:
 
-Create your configuration file from the template:
+```env
+OPENAI_API_KEY=sk-...
+```
+
+Then run these commands in separate terminals:
 
 ```bash
-cp config/config.example.yaml config/config.yaml
+pnpm dev:server
+pnpm dev:client
 ```
 
-Add your upstream provider keys (e.g., OpenAI, Anthropic, Google, Groq, Fireworks) in `config/config.yaml`.
+Open `http://127.0.0.1:5173`. The gateway runs at `http://127.0.0.1:3000`.
 
-### 3. Run Locally
+## Verify live inference
 
-You can run the full AnyLLM stack locally:
-
-#### Option A: Full Production Gateway & Web App (Single Port: 3000)
-```bash
-# Build the React frontend and compile backend
-pnpm build:all
-
-# Start AnyLLM on port 3000
-pnpm start
-```
-Visit **`http://127.0.0.1:3000`** in your browser to access the AnyLLM UI and API gateway.
-
-#### Option B: Hot-Reload Development Mode
-In one terminal, start the backend:
-```bash
-pnpm dev
-```
-In another terminal, start the Vite frontend with Hot Module Replacement:
-```bash
-pnpm dev:frontend
-```
-Visit **`http://127.0.0.1:5173`** for live UI development (proxies requests to the backend at `127.0.0.1:3000`).
-
----
-
-## 🔌 API Usage
-
-### OpenAI SDK (Python)
-
-```python
-from openai import OpenAI
-
-client = OpenAI(
-    base_url="http://127.0.0.1:3000/v1",
-    api_key="sk-anyllm-local"
-)
-
-response = client.chat.completions.create(
-    model="openai/gpt-4o",
-    messages=[
-        {"role": "system", "content": "You are a helpful coding assistant."},
-        {"role": "user", "content": "Write a quicksort implementation in Rust."}
-    ],
-    stream=True
-)
-
-for chunk in response:
-    if chunk.choices[0].delta.content:
-        print(chunk.choices[0].delta.content, end="", flush=True)
-print()
-```
-
-### OpenAI SDK (Node.js / TypeScript)
-
-```typescript
-import OpenAI from "openai";
-
-const openai = new OpenAI({
-  baseURL: "http://127.0.0.1:3000/v1",
-  apiKey: "sk-anyllm-local",
-});
-
-const completion = await openai.chat.completions.create({
-  model: "anthropic/claude-3-5-sonnet",
-  messages: [{ role: "user", content: "Explain vector databases." }],
-});
-
-console.log(completion.choices[0].message.content);
-```
-
-### Anthropic SDK (Python)
-
-```python
-from anthropic import Anthropic
-
-client = Anthropic(
-    base_url="http://127.0.0.1:3000",
-    api_key="sk-anyllm-local"
-)
-
-message = client.messages.create(
-    model="anthropic/claude-3-5-sonnet",
-    max_tokens=1024,
-    messages=[{"role": "user", "content": "Hello from AnyLLM gateway!"}]
-)
-
-print(message.content[0].text)
-```
-
-### cURL
+With `OPENAI_API_KEY` set, this command should return a real response:
 
 ```bash
 curl http://127.0.0.1:3000/v1/chat/completions \
   -H "Content-Type: application/json" \
   -H "Authorization: Bearer sk-anyllm-local" \
   -d '{
-    "model": "meta-llama/llama-3.3-70b-instruct",
-    "messages": [{"role": "user", "content": "Why is local LLM routing powerful?"}]
+    "model": "openai/gpt-4o-mini",
+    "messages": [{"role": "user", "content": "Reply with one short sentence."}]
   }'
 ```
 
----
+`/api/status` and `/v1/models` work without an OpenAI key. A chat request without a valid key returns an upstream error; it does not return a simulated response.
 
-## ⚙️ Routing Configuration (`config/config.yaml`)
+## PostgreSQL and email/Google sign-in
 
-```yaml
-server:
-  host: 127.0.0.1
-  port: 3000
-  logging: dev
+The app uses Better Auth with Drizzle and PostgreSQL when these environment values are present:
 
-auth:
-  enabled: false
-
-access_keys:
-  - sk-anyllm-local
-
-providers:
-  openai:
-    type: openai
-    api_key: sk-your-openai-key
-  groq:
-    type: openai
-    base_url: https://api.groq.com/openai/v1
-    api_key: sk-your-groq-key
-  anthropic:
-    type: anthropic
-    api_key: sk-your-anthropic-key
-
-models:
-  meta-llama/llama-3.3-70b-instruct:
-    name: Llama 3.3 70B
-    context_length: 128000
-    providers:
-      - provider: groq
-        model: llama-3.3-70b-versatile
-      - provider: openai
-        model: gpt-4o-mini
-  "*":
-    providers:
-      - provider: openai
-        model: ""
+```env
+DATABASE_URL=your_postgres_connection_string
+BETTER_AUTH_SECRET=a-long-random-secret
+BETTER_AUTH_URL=http://127.0.0.1:3000
+GOOGLE_CLIENT_ID=...
+GOOGLE_CLIENT_SECRET=...
 ```
 
----
+Create a PostgreSQL database (for example, a free Neon project), put its connection string in `DATABASE_URL`, then apply the existing Drizzle migration:
 
-## 🛡️ License
+```bash
+pnpm db:migrate
+```
 
-MIT License. Copyright (c) 2025 AnyLLM.
+For Google OAuth, create a **Web application** OAuth client in Google Cloud Console and add this redirect URI locally:
+
+```text
+http://127.0.0.1:3000/v1/auth/better/callback/google
+```
+
+For deployment, replace the host with the exact HTTPS deployment URL:
+
+```text
+https://your-domain.example/v1/auth/better/callback/google
+```
+
+The redirect URI must exactly match the Google Console value. Both email/password and Google sign-in use the same Better Auth PostgreSQL user/session tables.
+
+## Deployment notes
+
+Run `pnpm build` before deploying. Set all `.env` values in the host's secret/environment-variable settings, never in Git. A deployed app should use a server-side OpenAI key only for a private demo; do not expose a shared key in a public browser app.

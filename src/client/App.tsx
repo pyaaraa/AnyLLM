@@ -16,7 +16,6 @@ import { PlaygroundPage } from "./pages/PlaygroundPage";
 import { DocsPage } from "./pages/DocsPage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { ApiKeysPage } from "./pages/ApiKeysPage";
-import { UsagePage } from "./pages/UsagePage";
 import { ProvidersPage } from "./pages/ProvidersPage";
 import { SettingsPage } from "./pages/SettingsPage";
 
@@ -64,7 +63,6 @@ const AnyLLMApp: React.FC = () => {
           <Route element={<DashboardLayout status={status} />}>
             <Route index element={<DashboardPage />} />
             <Route path="api-keys" element={<ApiKeysPage />} />
-            <Route path="usage" element={<UsagePage />} />
             <Route path="providers" element={<ProvidersPage providers={providers} />} />
             <Route path="settings" element={<SettingsPage />} />
           </Route>

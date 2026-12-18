@@ -49,7 +49,9 @@ interface DBData {
   usage: UsageRecord[];
 }
 
-const DATA_FILE = path.resolve(process.cwd(), ".anyllm-data.json");
+const DATA_FILE = process.env.VERCEL
+  ? "/tmp/.anyllm-data.json"
+  : path.resolve(process.cwd(), ".anyllm-data.json");
 
 function loadData(): DBData {
   try {
@@ -112,8 +114,8 @@ export const localDB = {
       email,
       passwordHash,
       isDemo,
-      tier: isDemo ? "Free Demo" : "Developer",
-      tokenBalance: isDemo ? 10000 : 250000,
+      tier: "Developer",
+      tokenBalance: 0,
       tokensUsed: 0,
       requestsCount: 0,
       createdAt: Date.now(),

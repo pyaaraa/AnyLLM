@@ -32,7 +32,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   onOpenSettings,
   onOpenAuth,
 }) => {
-  const { user, isDemo, logout } = useAuth();
+  const { user, logout } = useAuth();
   const [userDropdown, setUserDropdown] = useState(false);
 
   // Exact order required: Home, Playground, Models, API Keys, Providers, Dashboard and Docs
@@ -147,28 +147,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                     <div className="text-slate-400 text-xs font-mono truncate">
                       {user.email}
                     </div>
-                    <div className="mt-2.5 flex items-center justify-between text-xs pt-2.5 border-t border-slate-800/80">
-                      <span className="text-slate-400">Tier:</span>
-                      <span className="font-semibold text-emerald-400">
-                        {user.tier}
-                      </span>
-                    </div>
-                    <div className="flex items-center justify-between text-xs mt-1.5">
-                      <span className="text-slate-400">Tokens Left:</span>
-                      <span className="font-mono font-semibold text-slate-200">
-                        {user.tokenBalance.toLocaleString()}
-                      </span>
-                    </div>
                   </div>
-
-                  {isDemo && (
-                    <button
-                      onClick={() => onOpenAuth("signup")}
-                      className="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold transition text-center text-xs shadow-md"
-                    >
-                      Save Account & Upgrade
-                    </button>
-                  )}
 
                   <div className="pt-1 border-t border-slate-800">
                     <button

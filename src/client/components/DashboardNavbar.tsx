@@ -8,7 +8,6 @@ import {
   MessageSquareText,
   Boxes,
   KeyRound,
-  Activity,
   Cpu,
   Settings,
   LogOut,
@@ -27,7 +26,7 @@ export const DashboardNavbar: React.FC<DashboardNavbarProps> = ({
   status,
   onOpenSettings,
 }) => {
-  const { user, isDemo, logout } = useAuth();
+  const { user, logout } = useAuth();
   const location = useLocation();
   const [userDropdown, setUserDropdown] = useState(false);
 
@@ -37,7 +36,6 @@ export const DashboardNavbar: React.FC<DashboardNavbarProps> = ({
     { path: "/playground", label: "Playground", icon: MessageSquareText },
     { path: "/models", label: "Models", icon: Boxes },
     { path: "/dashboard/api-keys", label: "API Keys", icon: KeyRound },
-    { path: "/dashboard/usage", label: "Usage", icon: Activity },
     { path: "/dashboard/providers", label: "Providers", icon: Cpu },
     { path: "/dashboard/settings", label: "Settings", icon: Settings },
   ];
@@ -133,9 +131,6 @@ export const DashboardNavbar: React.FC<DashboardNavbarProps> = ({
                   <div className="font-semibold text-slate-200 text-xs truncate">
                     {user.name}
                   </div>
-                  <div className="text-[10px] text-slate-500 font-mono truncate">
-                    {user.tier}
-                  </div>
                 </div>
                 <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
               </button>
@@ -148,16 +143,6 @@ export const DashboardNavbar: React.FC<DashboardNavbarProps> = ({
                   <div className="p-3 rounded-xl bg-slate-950 border border-slate-800">
                     <div className="font-bold text-white text-sm truncate">{user.name}</div>
                     <div className="text-slate-400 text-xs font-mono truncate">{user.email}</div>
-                    <div className="mt-2.5 flex items-center justify-between text-xs pt-2.5 border-t border-slate-800/80">
-                      <span className="text-slate-400">Tier:</span>
-                      <span className="font-semibold text-emerald-400">{user.tier}</span>
-                    </div>
-                    <div className="flex items-center justify-between text-xs mt-1.5">
-                      <span className="text-slate-400">Tokens Left:</span>
-                      <span className="font-mono font-semibold text-slate-200">
-                        {user.tokenBalance.toLocaleString()}
-                      </span>
-                    </div>
                   </div>
 
                   <div className="space-y-1">

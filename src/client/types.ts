@@ -2,11 +2,6 @@ export interface User {
     id: string;
     name: string;
     email: string;
-    isDemo?: boolean;
-    tier: "Free Demo" | "Developer" | "Enterprise";
-    tokenBalance: number;
-    tokensUsed: number;
-    requestsCount: number;
 }
 export interface UserApiKey {
     id: string;

@@ -214,7 +214,7 @@ client = OpenAI(
 )
 
 response = client.chat.completions.create(
-    model="openai/gpt-4o",
+    model="google/gemini-3.5-flash-lite",
     messages=[{"role": "user", "content": "Hello from Python via AnyLLM!"}]
 )
 

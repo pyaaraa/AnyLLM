@@ -1,44 +1,40 @@
-// SPDX-License-Identifier: MIT
-// Copyright (c) 2025 AnyLLM
-
-import React, { createContext, useContext, useState, useEffect } from "react";
+import React, { createContext, useContext, useEffect, useState } from "react";
 import { User } from "../types";
-import { apiGetMe, apiLogin, apiRegister, apiDemoLogin, apiLogout, apiGoogleLogin } from "../api";
 
-interface AuthContextType {
+const AUTH_BASE = "/v1/auth/better";
+
+type AuthContextType = {
   user: User | null;
-  token: string | null;
   isLoading: boolean;
-  isDemo: boolean;
-  login: (email: string, pass: string) => Promise<void>;
-  register: (name: string, email: string, pass: string) => Promise<void>;
-  loginWithGoogle: (email?: string, name?: string) => Promise<{ url?: string; requiresEnv?: boolean }>;
-  loginAsDemo: () => Promise<void>;
+  login: (email: string, password: string) => Promise<void>;
+  register: (name: string, email: string, password: string) => Promise<void>;
+  loginWithGoogle: () => Promise<void>;
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
-}
+};
 
 const AuthContext = createContext<AuthContextType>({} as AuthContextType);
 
-export const AuthProvider: React.FC<{
-  children: React.ReactNode;
-}> = ({ children }) => {
+async function authRequest(path: string, body?: Record<string, string>) {
+  const response = await fetch(`${AUTH_BASE}${path}`, {
+    method: body ? "POST" : "GET",
+    credentials: "include",
+    headers: body ? { "Content-Type": "application/json" } : undefined,
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.message || data.error?.message || "Authentication failed");
+  return data;
+}
+
+export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
-  const [token, setToken] = useState<string | null>(
-    localStorage.getItem("anyllm_session_token")
-  );
   const [isLoading, setIsLoading] = useState(true);
 
   const refreshUser = async () => {
     try {
-      const me = await apiGetMe();
-      if (me) {
-        setUser(me);
-      } else if (token) {
-        localStorage.removeItem("anyllm_session_token");
-        setToken(null);
-        setUser(null);
-      }
+      const data = await authRequest("/get-session");
+      setUser(data?.user ?? null);
     } catch {
       setUser(null);
     } finally {
@@ -46,82 +42,27 @@ export const AuthProvider: React.FC<{
     }
   };
 
-  useEffect(() => {
-    if (token) {
-      refreshUser();
-    } else {
-      setIsLoading(false);
-    }
-  }, [token]);
+  useEffect(() => { void refreshUser(); }, []);
 
-  const login = async (email: string, pass: string) => {
-    const res = await apiLogin(email, pass);
-    localStorage.setItem("anyllm_session_token", res.token);
-    setToken(res.token);
-    setUser(res.user);
+  const login = async (email: string, password: string) => {
+    await authRequest("/sign-in/email", { email, password });
+    await refreshUser();
   };
-
-  const register = async (name: string, email: string, pass: string) => {
-    const res = await apiRegister(name, email, pass);
-    localStorage.setItem("anyllm_session_token", res.token);
-    setToken(res.token);
-    setUser(res.user);
+  const register = async (name: string, email: string, password: string) => {
+    await authRequest("/sign-up/email", { name, email, password });
+    await refreshUser();
   };
-
-  const loginWithGoogle = async (email?: string, name?: string) => {
-    try {
-      const res = await apiGoogleLogin(email, name);
-      if (res.token && res.user) {
-        localStorage.setItem("anyllm_session_token", res.token);
-        setToken(res.token);
-        setUser(res.user);
-        return {};
-      }
-      if (res.url) {
-        window.location.href = res.url;
-        return { url: res.url };
-      }
-      return {};
-    } catch (err: any) {
-      if (err.message && err.message.includes("Google OAuth credentials not configured")) {
-        return { requiresEnv: true };
-      }
-      throw err;
-    }
+  const loginWithGoogle = async () => {
+    const data = await authRequest("/sign-in/social", { provider: "google", callbackURL: "/dashboard" });
+    if (!data.url) throw new Error("Google sign-in is not configured");
+    window.location.assign(data.url);
   };
-
-  const loginAsDemo = async () => {
-    const res = await apiDemoLogin();
-    localStorage.setItem("anyllm_session_token", res.token);
-    setToken(res.token);
-    setUser(res.user);
-  };
-
   const logout = async () => {
-    await apiLogout();
-    localStorage.removeItem("anyllm_session_token");
-    setToken(null);
+    await authRequest("/sign-out", {});
     setUser(null);
   };
 
-  return (
-    <AuthContext.Provider
-      value={{
-        user,
-        token,
-        isLoading,
-        isDemo: !!user?.isDemo,
-        login,
-        register,
-        loginWithGoogle,
-        loginAsDemo,
-        logout,
-        refreshUser,
-      }}
-    >
-      {children}
-    </AuthContext.Provider>
-  );
+  return <AuthContext.Provider value={{ user, isLoading, login, register, loginWithGoogle, logout, refreshUser }}>{children}</AuthContext.Provider>;
 };
 
 export const useAuth = () => useContext(AuthContext);

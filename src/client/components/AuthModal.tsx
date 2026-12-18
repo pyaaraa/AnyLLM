@@ -22,14 +22,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [googleInfo, setGoogleInfo] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
   // Sync tab with initialTab whenever modal opens or initialTab changes
   useEffect(() => {
     setTab(initialTab);
     setError(null);
-    setGoogleInfo(null);
   }, [initialTab, isOpen]);
 
   if (!isOpen) return null;
@@ -37,7 +35,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-    setGoogleInfo(null);
     setLoading(true);
     try {
       if (tab === "signup") {
@@ -58,28 +55,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     setError(null);
     setLoading(true);
     try {
-      const res = await loginWithGoogle();
-      if (res.requiresEnv) {
-        setGoogleInfo(
-          "Google OAuth requires GOOGLE_CLIENT_ID & GOOGLE_CLIENT_SECRET in your server environment (Callback: http://127.0.0.1:3000/v1/auth/callback/google)."
-        );
-      } else if (!res.url) {
-        onClose();
-      }
+      await loginWithGoogle();
     } catch (err: any) {
       setError(err.message || "Google sign-in failed");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleDevGoogleLogin = async () => {
-    setLoading(true);
-    try {
-      await loginWithGoogle("developer@google.com", "Google Developer");
-      onClose();
-    } catch (err: any) {
-      setError(err.message || "Failed dev sign-in");
     } finally {
       setLoading(false);
     }
@@ -142,22 +120,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             </svg>
             <span>Continue with Google</span>
           </button>
-
-          {googleInfo && (
-            <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/25 text-amber-200 text-xs space-y-2">
-              <div className="flex items-start space-x-2">
-                <Info className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
-                <p className="leading-relaxed">{googleInfo}</p>
-              </div>
-              <button
-                type="button"
-                onClick={handleDevGoogleLogin}
-                className="w-full py-2 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 font-bold text-xs transition"
-              >
-                Sign in with Local Google Profile (Dev)
-              </button>
-            </div>
-          )}
 
           <div className="relative flex py-1 items-center">
             <div className="flex-grow border-t border-slate-800"></div>

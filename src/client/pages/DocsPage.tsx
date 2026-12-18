@@ -20,7 +20,7 @@ export const DocsPage: React.FC = () => {
   -H "Content-Type: application/json" \\
   -H "Authorization: Bearer sk-anyllm-local" \\
   -d '{
-    "model": "openai/gpt-4o",
+    "model": "google/gemini-3.5-flash-lite",
     "messages": [
       { "role": "system", "content": "You are a helpful assistant." },
       { "role": "user", "content": "Hello AnyLLM!" }
@@ -39,9 +39,9 @@ client = OpenAI(
     api_key="sk-anyllm-local"  # Or your generated AnyLLM key
 )
 
-# Stream response from any model (GPT-4o, Claude 3.5 Sonnet, Gemini 2.5 Flash, etc.)
+# Stream response from the configured Gemini model
 stream = client.chat.completions.create(
-    model="anthropic/claude-3-5-sonnet",
+    model="google/gemini-3.5-flash-lite",
     messages=[{"role": "user", "content": "Write a python script to merge two sorted lists."}],
     stream=True
 )
@@ -63,7 +63,7 @@ const openai = new OpenAI({
 
 async function main() {
   const completion = await openai.chat.completions.create({
-    model: "openai/gpt-4o",
+    model: "google/gemini-3.5-flash-lite",
     messages: [
       { role: "system", content: "You are a senior fullstack engineer." },
       { role: "user", content: "Explain React Server Components vs SSR." }
@@ -87,7 +87,7 @@ client = Anthropic(
 )
 
 message = client.messages.create(
-    model="anthropic/claude-3-5-sonnet",
+    model="google/gemini-3.5-flash-lite",
     max_tokens=1024,
     messages=[
         {"role": "user", "content": "Why is AnyLLM the best local LLM router?"}
@@ -108,7 +108,7 @@ const anyllm = createOpenAI({
 });
 
 const { textStream } = await streamText({
-  model: anyllm("meta-llama/llama-3.3-70b-instruct"),
+  model: anyllm("google/gemini-3.5-flash-lite"),
   prompt: "What is quantum error correction?",
 });
 

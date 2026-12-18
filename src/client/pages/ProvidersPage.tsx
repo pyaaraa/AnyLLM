@@ -45,7 +45,7 @@ export const ProvidersPage: React.FC<ProvidersPageProps> = ({ providers: propPro
             case "anthropic":
                 return { name: "Anthropic", color: "from-amber-500 to-orange-600", desc: "Claude 3.5 Sonnet, Claude 3.5 Haiku" };
             case "google":
-                return { name: "Google Gemini", color: "from-blue-500 to-indigo-600", desc: "Gemini 2.5 Flash, Gemini 2.5 Pro, Imagen" };
+                return { name: "Google Gemini", color: "from-blue-500 to-indigo-600", desc: "Gemini 3.5 Flash Lite via Google AI Studio" };
             case "groq":
                 return { name: "Groq LPU", color: "from-orange-500 to-red-600", desc: "Ultra-low latency LPU hardware inference" };
             case "cerebras":
@@ -64,16 +64,16 @@ export const ProvidersPage: React.FC<ProvidersPageProps> = ({ providers: propPro
         <div>
           <h1 className="text-2xl font-bold text-white flex items-center space-x-2.5">
             <Cpu className="w-6 h-6 text-emerald-400"/>
-            <span>Connected Upstream Providers</span>
+            <span>Configured Upstream Providers</span>
           </h1>
           <p className="text-sm text-slate-400 mt-1">
-            AnyLLM routes and fails over across these upstream providers in real-time.
+            These providers are loaded from the gateway configuration. A configured provider is not necessarily reachable until it has a valid API key.
           </p>
         </div>
 
         <button onClick={testGatewayLatency} disabled={testingPing} className="inline-flex items-center space-x-2 px-5 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-sm font-semibold transition disabled:opacity-50 self-start sm:self-auto">
           <Activity className={`w-4 h-4 text-emerald-400 ${testingPing ? "animate-spin" : ""}`}/>
-          <span>{testingPing ? "Probing Providers..." : "Probe Gateway Latency"}</span>
+          <span>{testingPing ? "Checking Routes..." : "Check Gateway Routes"}</span>
         </button>
       </div>
 
@@ -101,7 +101,7 @@ export const ProvidersPage: React.FC<ProvidersPageProps> = ({ providers: propPro
 
                   <span className="inline-flex items-center space-x-1 px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-semibold">
                     <CheckCircle2 className="w-3.5 h-3.5"/>
-                    <span>Active</span>
+                    <span>Configured</span>
                   </span>
                 </div>
 
@@ -134,7 +134,7 @@ export const ProvidersPage: React.FC<ProvidersPageProps> = ({ providers: propPro
           <span>Configuring Upstream Providers in AnyLLM</span>
         </div>
         <p className="text-xs text-slate-400 leading-relaxed">
-          Providers are loaded from <code className="text-emerald-400 bg-slate-950 px-1.5 py-0.5 rounded font-mono">config/config.yaml</code>. If any provider experiences downtime or rate limiting (HTTP 429/500/503), AnyLLM automatically cascades requests to the next configured fallback provider with zero disruption to the client.
+          Providers are loaded from <code className="text-emerald-400 bg-slate-950 px-1.5 py-0.5 rounded font-mono">config/config.yaml</code>. This page checks the gateway's provider metadata endpoint; it does not perform a live upstream health check.
         </p>
       </div>
     </div>);

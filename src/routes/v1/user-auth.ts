@@ -15,44 +15,6 @@ const getSessionUser = (c: any) => {
     return localDB.getUserBySession(token);
 };
 
-userAuthRouter.post("/demo", (c) => {
-    // If client already has a valid demo session, return it
-    const existing = getSessionUser(c);
-    if (existing && existing.isDemo) {
-        const token = c.req.header("Authorization")?.replace(/^Bearer\s+/i, "").trim() || "";
-        return c.json({
-            user: {
-                id: existing.id,
-                name: existing.name,
-                email: existing.email,
-                isDemo: true,
-                tier: existing.tier,
-                tokenBalance: existing.tokenBalance,
-                tokensUsed: existing.tokensUsed,
-                requestsCount: existing.requestsCount,
-            },
-            token,
-        });
-    }
-
-    // Create a new unique anonymous session for this visitor
-    const user = localDB.createUser("Anonymous Explorer", `demo_${Date.now()}@anyllm.local`, undefined, true);
-    const token = localDB.createSession(user.id);
-    return c.json({
-        user: {
-            id: user.id,
-            name: user.name,
-            email: user.email,
-            isDemo: true,
-            tier: user.tier,
-            tokenBalance: user.tokenBalance,
-            tokensUsed: user.tokensUsed,
-            requestsCount: user.requestsCount,
-        },
-        token,
-    });
-});
-
 userAuthRouter.post("/register", async (c) => {
     const { name, email, password } = await c.req.json();
     if (!name || !email || !password) {
@@ -78,49 +40,6 @@ userAuthRouter.post("/register", async (c) => {
         },
         token,
     });
-});
-
-userAuthRouter.post("/google", async (c) => {
-    const body = await c.req.json().catch(() => ({}));
-    const { email, name } = body;
-    const clientId = process.env.GOOGLE_CLIENT_ID;
-    const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
-
-    if (email) {
-        let user = localDB.findUserByEmail(email);
-        if (!user) {
-            user = localDB.createUser(name || email.split("@")[0], email, undefined, false);
-        }
-        const token = localDB.createSession(user.id);
-        return c.json({
-            user: {
-                id: user.id,
-                name: user.name,
-                email: user.email,
-                isDemo: false,
-                tier: user.tier,
-                tokenBalance: user.tokenBalance,
-                tokensUsed: user.tokensUsed,
-                requestsCount: user.requestsCount,
-            },
-            token,
-        });
-    }
-
-    if (!clientId || !clientSecret) {
-        return c.json({
-            error: {
-                message: "Google OAuth credentials not configured. Please define GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in your environment or .env file (Redirect callback: http://127.0.0.1:3000/v1/auth/callback/google)",
-                code: "GOOGLE_OAUTH_NOT_CONFIGURED",
-                requiredEnv: ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"],
-                redirectUri: "http://127.0.0.1:3000/v1/auth/callback/google"
-            }
-        }, 400);
-    }
-
-    const redirectUri = encodeURIComponent("http://127.0.0.1:3000/v1/auth/callback/google");
-    const authUrl = `https://accounts.google.com/o/oauth2/v2/auth?client_id=${clientId}&redirect_uri=${redirectUri}&response_type=code&scope=openid%20email%20profile`;
-    return c.json({ url: authUrl });
 });
 
 userAuthRouter.post("/login", async (c) => {
